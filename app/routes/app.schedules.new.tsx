@@ -111,8 +111,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const companyLocationName = String(
     formData.get("companyLocationName") || "",
   ).trim();
-  const companyContactId =
-    String(formData.get("companyContactId") || "").trim() || null;
+  const companyContactId = String(
+    formData.get("companyContactId") || "",
+  ).trim();
   const rawFrequency = String(formData.get("frequency") || Frequency.MONTHLY);
   const rawIntervalDays = String(formData.get("intervalDays") || "").trim();
   const rawExecutionMode = String(
@@ -139,6 +140,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
   if (!companyLocationId) {
     errors.companyLocationId = "Select a Company Location.";
+  }
+  if (!companyContactId) {
+    errors.companyContactId =
+      "Select a Company Contact. Shopify B2B requires at least one contact on this company.";
   }
 
   const frequency = VALID_FREQUENCIES.has(rawFrequency)

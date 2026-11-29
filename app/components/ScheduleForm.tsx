@@ -50,9 +50,50 @@ export interface ScheduleFormErrors {
   name?: string;
   companyId?: string;
   companyLocationId?: string;
+  companyContactId?: string;
   lineItems?: string;
   intervalDays?: string;
   nextRunDate?: string;
+}
+
+function extractNumericGid(gid: string): string | null {
+  if (!gid) {
+    return null;
+  }
+  const parts = gid.split("/");
+  const last = parts[parts.length - 1];
+  return last && /^\d+$/.test(last) ? last : null;
+}
+
+function pickDefaultContactId(
+  company: B2BCompany | null,
+  locationId: string,
+): string {
+  if (!company) {
+    return "";
+  }
+
+  if (locationId) {
+    const locationContacts = company.contacts.filter((contact) =>
+      contact.locationIds.includes(locationId),
+    );
+    const mainAtLocation = locationContacts.find(
+      (contact) =>
+        contact.isMainContact || contact.id === company.mainContactId,
+    );
+    if (mainAtLocation) {
+      return mainAtLocation.id;
+    }
+    if (locationContacts[0]) {
+      return locationContacts[0].id;
+    }
+  }
+
+  if (company.mainContactId) {
+    return company.mainContactId;
+  }
+
+  return company.contacts[0]?.id ?? "";
 }
 
 interface ScheduleFormProps {
@@ -205,6 +246,7 @@ export function ScheduleForm({
                 isMainContact: true,
                 displayName: initialValues.companyContactId,
                 email: null,
+                locationIds: [],
               },
             ]
           : [],
@@ -252,10 +294,36 @@ export function ScheduleForm({
         isMainContact: false,
         displayName: initialValues.companyContactId,
         email: null,
+        locationIds: [],
       });
     }
     return contacts;
   }, [selectedCompany, companyId, initialValues]);
+
+  // Auto-select a valid contact if a company with contacts is loaded (e.g. editing an older schedule with no saved contact).
+  useEffect(() => {
+    if (!companyId || contactOptions.length === 0) {
+      return;
+    }
+    const isCurrentValid = contactOptions.some(
+      (contact) => contact.id === companyContactId,
+    );
+    if (!companyContactId || !isCurrentValid) {
+      const autoContactId =
+        pickDefaultContactId(selectedCompany, companyLocationId) ||
+        contactOptions[0]?.id ||
+        "";
+      if (autoContactId) {
+        setCompanyContactId(autoContactId);
+      }
+    }
+  }, [
+    companyId,
+    companyLocationId,
+    companyContactId,
+    selectedCompany,
+    contactOptions,
+  ]);
 
   const handleCompanyChange = (newCompanyId: string) => {
     setCompanyId(newCompanyId);
@@ -263,9 +331,10 @@ export function ScheduleForm({
       ...prev,
       companyId: undefined,
       companyLocationId: undefined,
+      companyContactId: undefined,
     }));
 
-    const company = companyOptions.find((c) => c.id === newCompanyId);
+    const company = companyOptions.find((c) => c.id === newCompanyId) ?? null;
     if (!company) {
       setCompanyName("");
       setCompanyLocationId("");
@@ -277,19 +346,40 @@ export function ScheduleForm({
     setCompanyName(company.name);
 
     const firstLocation = company.locations[0] ?? null;
-    setCompanyLocationId(firstLocation?.id ?? "");
+    const firstLocationId = firstLocation?.id ?? "";
+    setCompanyLocationId(firstLocationId);
     setCompanyLocationName(firstLocation?.name ?? "");
 
-    const defaultContactId =
-      company.mainContactId ?? company.contacts[0]?.id ?? "";
-    setCompanyContactId(defaultContactId);
+    setCompanyContactId(pickDefaultContactId(company, firstLocationId));
   };
 
   const handleLocationChange = (newLocationId: string) => {
     setCompanyLocationId(newLocationId);
-    setClientErrors((prev) => ({ ...prev, companyLocationId: undefined }));
+    setClientErrors((prev) => ({
+      ...prev,
+      companyLocationId: undefined,
+      companyContactId: undefined,
+    }));
     const loc = locationOptions.find((l) => l.id === newLocationId);
     setCompanyLocationName(loc?.name ?? "");
+
+    if (selectedCompany && selectedCompany.contacts.length > 0) {
+      const currentContact = selectedCompany.contacts.find(
+        (c) => c.id === companyContactId,
+      );
+      const currentMatchesLocation = Boolean(
+        newLocationId && currentContact?.locationIds.includes(newLocationId),
+      );
+      if (!currentMatchesLocation) {
+        const nextContactId = pickDefaultContactId(
+          selectedCompany,
+          newLocationId,
+        );
+        if (nextContactId) {
+          setCompanyContactId(nextContactId);
+        }
+      }
+    }
   };
 
   const handlePickProducts = async () => {
@@ -371,6 +461,10 @@ export function ScheduleForm({
     if (!companyLocationId) {
       nextErrors.companyLocationId = "Select a Company Location.";
     }
+    if (companyId && !companyContactId.trim()) {
+      nextErrors.companyContactId =
+        "Select a Company Contact. Shopify B2B requires at least one contact on this company.";
+    }
     if (lineItems.length === 0) {
       nextErrors.lineItems = "Add at least one product variant.";
     }
@@ -413,6 +507,11 @@ export function ScheduleForm({
   const showPlanLimitBanner =
     !planContext.canSetActive && planContext.maxActiveSchedules !== null;
   const pricingHref = `shopify://admin/charges/${planContext.appHandle}/pricing_plans`;
+  const hasNoCompanyContacts = Boolean(companyId) && contactOptions.length === 0;
+  const numericCompanyId = extractNumericGid(companyId);
+  const companyAdminHref = numericCompanyId
+    ? `shopify://admin/companies/${numericCompanyId}`
+    : "shopify://admin/companies";
 
   return (
     <s-stack direction="block" gap="base">
@@ -537,32 +636,64 @@ export function ScheduleForm({
             </div>
           </div>
 
+          {hasNoCompanyContacts && (
+            <s-banner
+              tone="warning"
+              heading="Company Contact required for recurring draft orders"
+            >
+              <s-paragraph>
+                {`Shopify B2B requires at least one Company Contact on ${selectedCompany?.name || "this company"} to create recurring draft orders. Add a contact in Shopify Admin, then return here or choose another company.`}
+              </s-paragraph>
+              <s-button
+                slot="secondary-actions"
+                variant="secondary"
+                href={companyAdminHref}
+                target="_top"
+              >
+                Add contact in Shopify Admin
+              </s-button>
+            </s-banner>
+          )}
+
           {contactOptions.length > 0 && (
             <div className="cadence-field">
               <label
                 htmlFor="schedule-companyContactId"
                 className="cadence-field-label"
               >
-                Company Contact (optional)
+                Company Contact
               </label>
               <select
                 id="schedule-companyContactId"
                 name="companyContactId"
-                className="cadence-select"
+                className={`cadence-select${errors.companyContactId ? " cadence-select-error" : ""}`}
                 value={companyContactId}
-                onChange={(e) => setCompanyContactId(e.target.value)}
+                required
+                aria-invalid={Boolean(errors.companyContactId)}
+                onChange={(e) => {
+                  setCompanyContactId(e.target.value);
+                  setClientErrors((prev) => ({
+                    ...prev,
+                    companyContactId: undefined,
+                  }));
+                }}
               >
-                <option value="">None (use location default)</option>
                 {contactOptions.map((contact) => (
                   <option key={contact.id} value={contact.id}>
-                    {`${contact.displayName}${contact.email ? ` (${contact.email})` : ""}${contact.isMainContact ? " — Main Contact" : ""}`}
+                    {`${contact.displayName}${contact.email && contact.email !== contact.displayName ? ` (${contact.email})` : ""}${contact.isMainContact ? " — Main Contact" : ""}`}
                   </option>
                 ))}
               </select>
-              <span className="cadence-field-details">
-                Attached to the B2B purchasing company on created draft orders
-                and receives invoices when Send Invoice mode is used.
-              </span>
+              {errors.companyContactId ? (
+                <span className="cadence-field-error">
+                  {errors.companyContactId}
+                </span>
+              ) : (
+                <span className="cadence-field-details">
+                  Required by Shopify B2B on created draft orders and receives
+                  invoices when Send Invoice mode is used.
+                </span>
+              )}
             </div>
           )}
         </s-stack>
@@ -890,7 +1021,7 @@ export function ScheduleForm({
           type="button"
           variant="primary"
           loading={isSubmitting ? true : undefined}
-          disabled={isSubmitting ? true : undefined}
+          disabled={isSubmitting || hasNoCompanyContacts ? true : undefined}
           onClick={handleSubmit}
         >
           {mode === "create" ? "Create schedule" : "Save changes"}

@@ -18,6 +18,7 @@ export interface B2BCompanyContact {
   isMainContact: boolean;
   displayName: string;
   email: string | null;
+  locationIds: string[];
 }
 
 export interface B2BCompanyLocation {
@@ -54,7 +55,7 @@ export interface DraftOrderLineItemInput {
 export interface CreateB2BDraftOrderParams {
   companyId: string;
   companyLocationId: string;
-  companyContactId?: string | null;
+  companyContactId: string;
   lineItems: DraftOrderLineItemInput[];
   note?: string | null;
   poNumber?: string | null;
@@ -97,6 +98,17 @@ interface GraphQLJsonResponse<TData> {
 }
 
 const DEFAULT_APP_HANDLE = "cadenceb2b";
+
+export const MISSING_COMPANY_CONTACT_ERROR =
+  "Shopify B2B requires at least one Company Contact on this company to create recurring draft orders. Add a contact to this company in Shopify Admin → Customers → Companies and try again.";
+
+function formatContactFallbackName(contactId: string): string {
+  const parts = contactId.split("/");
+  const numericId = parts[parts.length - 1];
+  return numericId && /^\d+$/.test(numericId)
+    ? `Contact #${numericId}`
+    : contactId;
+}
 
 export function formatUserErrors(userErrors: GraphQLUserError[]): string {
   if (userErrors.length === 0) {
@@ -162,9 +174,18 @@ const GET_B2B_COMPANIES_QUERY = `#graphql
           nodes {
             id
             isMainContact
+            roleAssignments(first: 10) {
+              nodes {
+                companyLocation {
+                  id
+                }
+              }
+            }
             customer {
               displayName
-              email
+              defaultEmailAddress {
+                emailAddress
+              }
             }
           }
         }
@@ -198,9 +219,18 @@ interface GetB2BCompaniesData {
         nodes: Array<{
           id: string;
           isMainContact: boolean;
+          roleAssignments: {
+            nodes: Array<{
+              companyLocation: {
+                id: string;
+              } | null;
+            }>;
+          };
           customer: {
-            displayName: string;
-            email: string | null;
+            displayName: string | null;
+            defaultEmailAddress: {
+              emailAddress: string | null;
+            } | null;
           } | null;
         }>;
       };
@@ -231,10 +261,43 @@ export async function getB2BCompanies(
       await parseGraphQLResponse<GetB2BCompaniesData>(response);
 
     for (const node of data.companies.nodes) {
+      const mainContactId = node.mainContact?.id ?? null;
+      const contacts: B2BCompanyContact[] = node.contacts.nodes.map(
+        (contact) => {
+          const email =
+            contact.customer?.defaultEmailAddress?.emailAddress?.trim() || null;
+          const rawDisplayName = contact.customer?.displayName?.trim() || "";
+          const locationIds = contact.roleAssignments.nodes
+            .map((ra) => ra.companyLocation?.id)
+            .filter((id): id is string => Boolean(id));
+
+          return {
+            id: contact.id,
+            isMainContact:
+              contact.isMainContact ||
+              (mainContactId !== null && contact.id === mainContactId),
+            displayName:
+              rawDisplayName || email || formatContactFallbackName(contact.id),
+            email,
+            locationIds,
+          };
+        },
+      );
+
+      if (mainContactId && !contacts.some((c) => c.id === mainContactId)) {
+        contacts.unshift({
+          id: mainContactId,
+          isMainContact: true,
+          displayName: formatContactFallbackName(mainContactId),
+          email: null,
+          locationIds: [],
+        });
+      }
+
       companies.push({
         id: node.id,
         name: node.name,
-        mainContactId: node.mainContact?.id ?? null,
+        mainContactId,
         locations: node.locations.nodes.map((loc) => ({
           id: loc.id,
           name: loc.name,
@@ -242,15 +305,7 @@ export async function getB2BCompanies(
             loc.buyerExperienceConfiguration?.paymentTermsTemplate?.name ??
             null,
         })),
-        contacts: node.contacts.nodes.map((contact) => ({
-          id: contact.id,
-          isMainContact: contact.isMainContact,
-          displayName:
-            contact.customer?.displayName ||
-            contact.customer?.email ||
-            contact.id,
-          email: contact.customer?.email ?? null,
-        })),
+        contacts,
       });
     }
 
@@ -266,6 +321,89 @@ export async function getB2BCompanies(
   }
 
   return companies;
+}
+
+const RESOLVE_COMPANY_CONTACT_QUERY = `#graphql
+  query ResolveCompanyContact($id: ID!) {
+    company(id: $id) {
+      mainContact {
+        id
+      }
+      contacts(first: 10) {
+        nodes {
+          id
+          roleAssignments(first: 10) {
+            nodes {
+              companyLocation {
+                id
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+interface ResolveCompanyContactData {
+  company: {
+    mainContact: {
+      id: string;
+    } | null;
+    contacts: {
+      nodes: Array<{
+        id: string;
+        roleAssignments: {
+          nodes: Array<{
+            companyLocation: {
+              id: string;
+            } | null;
+          }>;
+        };
+      }>;
+    };
+  } | null;
+}
+
+export async function resolveCompanyContactId(
+  admin: AdminClient,
+  companyId: string,
+  companyLocationId: string,
+): Promise<string | null> {
+  const response = await admin.graphql(RESOLVE_COMPANY_CONTACT_QUERY, {
+    variables: { id: companyId },
+  });
+  const data =
+    await parseGraphQLResponse<ResolveCompanyContactData>(response);
+
+  const company = data.company;
+  if (!company) {
+    return null;
+  }
+
+  const contacts = company.contacts.nodes ?? [];
+
+  // Priority (a): contact with a role assignment on the schedule's companyLocationId
+  const locationContact = contacts.find((contact) =>
+    contact.roleAssignments.nodes.some(
+      (assignment) => assignment.companyLocation?.id === companyLocationId,
+    ),
+  );
+  if (locationContact?.id) {
+    return locationContact.id;
+  }
+
+  // Priority (b): company's mainContact
+  if (company.mainContact?.id) {
+    return company.mainContact.id;
+  }
+
+  // Priority (c): first available contact on the company
+  if (contacts[0]?.id) {
+    return contacts[0].id;
+  }
+
+  return null;
 }
 
 const HAS_B2B_COMPANIES_QUERY = `#graphql
@@ -387,18 +525,27 @@ export async function createB2BDraftOrder(
   admin: AdminClient,
   params: CreateB2BDraftOrderParams,
 ): Promise<DraftOrderMutationResult> {
-  const purchasingCompany: {
-    companyId: string;
-    companyLocationId: string;
-    companyContactId?: string;
-  } = {
+  const trimmedContactId = params.companyContactId?.trim();
+  if (!trimmedContactId) {
+    return {
+      draftOrderId: null,
+      draftOrderName: null,
+      orderId: null,
+      orderName: null,
+      userErrors: [
+        {
+          field: ["purchasingEntity", "purchasingCompany", "companyContactId"],
+          message: MISSING_COMPANY_CONTACT_ERROR,
+        },
+      ],
+    };
+  }
+
+  const purchasingCompany = {
     companyId: params.companyId,
     companyLocationId: params.companyLocationId,
+    companyContactId: trimmedContactId,
   };
-
-  if (params.companyContactId) {
-    purchasingCompany.companyContactId = params.companyContactId;
-  }
 
   const input: Record<string, unknown> = {
     purchasingEntity: {

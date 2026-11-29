@@ -6,10 +6,12 @@ import {
 } from "@prisma/client";
 import prisma from "../db.server";
 import {
+  MISSING_COMPANY_CONTACT_ERROR,
   checkLocationOverdueOrders,
   completeDraftOrderNetTerms,
   createB2BDraftOrder,
   formatUserErrors,
+  resolveCompanyContactId,
   sendDraftOrderInvoice,
   type AdminClient,
 } from "./shopifyB2B.server";
@@ -173,7 +175,42 @@ export async function executeSchedule(
       }
     }
 
-    // 3. Create B2B Draft Order
+    // 3. Ensure a non-null Company Contact ID (Shopify PurchasingCompanyInput.companyContactId is ID!)
+    let resolvedCompanyContactId = schedule.companyContactId?.trim() || null;
+
+    if (!resolvedCompanyContactId) {
+      resolvedCompanyContactId = await resolveCompanyContactId(
+        admin,
+        schedule.companyId,
+        schedule.companyLocationId,
+      );
+
+      if (resolvedCompanyContactId) {
+        await prisma.recurringSchedule.update({
+          where: { id: schedule.id },
+          data: { companyContactId: resolvedCompanyContactId },
+        });
+      }
+    }
+
+    if (!resolvedCompanyContactId) {
+      await prisma.executionLog.create({
+        data: {
+          scheduleId: schedule.id,
+          shop: schedule.shop,
+          status: ExecutionStatus.FAILED,
+          errorMessage: MISSING_COMPANY_CONTACT_ERROR,
+        },
+      });
+
+      return {
+        ok: false,
+        status: "FAILED",
+        message: MISSING_COMPANY_CONTACT_ERROR,
+      };
+    }
+
+    // 4. Create B2B Draft Order
     const trimmedPrefix = schedule.poNumberPrefix?.trim();
     const poNumber = trimmedPrefix
       ? `${trimmedPrefix}-${formatUtcYyyymmdd(now)}`
@@ -182,7 +219,7 @@ export async function executeSchedule(
     const draftResult = await createB2BDraftOrder(admin, {
       companyId: schedule.companyId,
       companyLocationId: schedule.companyLocationId,
-      companyContactId: schedule.companyContactId,
+      companyContactId: resolvedCompanyContactId,
       lineItems: schedule.lineItems.map((item) => ({
         variantId: item.variantId,
         quantity: item.quantity,
