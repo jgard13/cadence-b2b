@@ -428,11 +428,7 @@ export function ScheduleForm({
           heading={`${planContext.planName} plan active schedule limit reached (${planContext.activeSchedulesCount}/${planContext.maxActiveSchedules})`}
         >
           <s-paragraph>
-            Your current {planContext.planName} plan supports up to{" "}
-            {planContext.maxActiveSchedules} active recurring{" "}
-            {planContext.maxActiveSchedules === 1 ? "schedule" : "schedules"}.
-            Upgrade in Shopify Managed Pricing to activate more schedules, or
-            save this schedule as Paused.
+            {`Your current ${planContext.planName} plan supports up to ${planContext.maxActiveSchedules} active recurring ${planContext.maxActiveSchedules === 1 ? "schedule" : "schedules"}. Upgrade in Shopify Managed Pricing to activate more schedules, or save this schedule as Paused.`}
           </s-paragraph>
           <s-button
             slot="secondary-actions"
@@ -559,9 +555,7 @@ export function ScheduleForm({
                 <option value="">None (use location default)</option>
                 {contactOptions.map((contact) => (
                   <option key={contact.id} value={contact.id}>
-                    {contact.displayName}
-                    {contact.email ? ` (${contact.email})` : ""}
-                    {contact.isMainContact ? " — Main Contact" : ""}
+                    {`${contact.displayName}${contact.email ? ` (${contact.email})` : ""}${contact.isMainContact ? " — Main Contact" : ""}`}
                   </option>
                 ))}
               </select>

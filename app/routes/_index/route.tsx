@@ -41,6 +41,31 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   return { errors };
 };
 
+const LOGIN_STYLES = `
+  html, body {
+    margin: 0;
+    padding: 0;
+    background-color: #f6f6f7;
+  }
+  .cadence-login-input:focus {
+    outline: none;
+    border-color: #1f1f1f !important;
+    box-shadow: 0 0 0 3px rgba(31, 31, 31, 0.12);
+  }
+  .cadence-login-button:hover:not(:disabled) {
+    background-color: #303030 !important;
+  }
+  .cadence-login-footer a:hover {
+    color: #202223 !important;
+    text-decoration: underline !important;
+  }
+  @media (max-width: 480px) {
+    .cadence-login-card {
+      padding: 24px 20px !important;
+    }
+  }
+`;
+
 export default function Index() {
   const { showForm } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
@@ -66,30 +91,7 @@ export default function Index() {
         margin: 0,
       }}
     >
-      <style>{`
-        html, body {
-          margin: 0;
-          padding: 0;
-          background-color: #f6f6f7;
-        }
-        .cadence-login-input:focus {
-          outline: none;
-          border-color: #1f1f1f !important;
-          box-shadow: 0 0 0 3px rgba(31, 31, 31, 0.12);
-        }
-        .cadence-login-button:hover:not(:disabled) {
-          background-color: #303030 !important;
-        }
-        .cadence-login-footer a:hover {
-          color: #202223 !important;
-          text-decoration: underline !important;
-        }
-        @media (max-width: 480px) {
-          .cadence-login-card {
-            padding: 24px 20px !important;
-          }
-        }
-      `}</style>
+      <style dangerouslySetInnerHTML={{ __html: LOGIN_STYLES }} />
 
       <section
         className="cadence-login-card"

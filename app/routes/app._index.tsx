@@ -22,6 +22,18 @@ import {
 } from "../services/shopifyB2B.server";
 import { executeSchedule } from "../services/scheduleRunner.server";
 
+function formatDateUtc(date: Date): string {
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
@@ -79,6 +91,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       frequency: s.frequency,
       intervalDays: s.intervalDays,
       nextRunAt: s.nextRunAt.toISOString(),
+      nextRunAtFormatted: formatDateUtc(s.nextRunAt),
       executionMode: s.executionMode,
       status: s.status,
       lineItemCount: s._count.lineItems,
@@ -265,19 +278,6 @@ function formatExecutionMode(mode: ExecutionMode): string {
   }
 }
 
-function formatDate(isoDate: string): string {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) {
-    return isoDate;
-  }
-  return new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(date);
-}
-
 function getStatusBadgeProps(status: ScheduleStatus): {
   label: string;
   tone: "success" | "neutral" | "critical";
@@ -375,10 +375,7 @@ export default function DashboardPage() {
             heading={`${plan.planName} plan limit reached (${kpis.activeSchedulesCount}/${plan.maxActiveSchedules} active ${plan.maxActiveSchedules === 1 ? "schedule" : "schedules"})`}
           >
             <s-paragraph>
-              You have reached the maximum number of active recurring schedules
-              for your {plan.planName} plan. Upgrade via Shopify Managed Pricing
-              to unlock up to 30 active schedules (Growth) or unlimited
-              schedules (Scale).
+              {`You have reached the maximum number of active recurring schedules for your ${plan.planName} plan. Upgrade via Shopify Managed Pricing to unlock up to 30 active schedules (Growth) or unlimited schedules (Scale).`}
             </s-paragraph>
             <s-button
               slot="secondary-actions"
@@ -510,11 +507,7 @@ export default function DashboardPage() {
                                   </s-text>
                                 </Link>
                                 <s-text color="subdued">
-                                  {schedule.name} ({schedule.lineItemCount}{" "}
-                                  {schedule.lineItemCount === 1
-                                    ? "item"
-                                    : "items"}
-                                  )
+                                  {`${schedule.name} (${schedule.lineItemCount} ${schedule.lineItemCount === 1 ? "item" : "items"})`}
                                 </s-text>
                               </s-stack>
                             </s-table-cell>
@@ -530,7 +523,7 @@ export default function DashboardPage() {
                               </s-text>
                             </s-table-cell>
                             <s-table-cell>
-                              <s-text>{formatDate(schedule.nextRunAt)}</s-text>
+                              <s-text>{schedule.nextRunAtFormatted}</s-text>
                             </s-table-cell>
                             <s-table-cell>
                               <s-text>
@@ -607,8 +600,7 @@ export default function DashboardPage() {
                           <s-text type="strong">{schedule.companyName}</s-text>
                         </Link>
                         <s-text color="subdued">
-                          {schedule.name} ({schedule.lineItemCount}{" "}
-                          {schedule.lineItemCount === 1 ? "item" : "items"})
+                          {`${schedule.name} (${schedule.lineItemCount} ${schedule.lineItemCount === 1 ? "item" : "items"})`}
                         </s-text>
                       </div>
                       <s-badge tone={badge.tone}>{badge.label}</s-badge>
@@ -630,7 +622,7 @@ export default function DashboardPage() {
                       </div>
                       <div className="cadence-mobile-meta-item">
                         <s-text color="subdued">Next Run Date</s-text>
-                        <s-text>{formatDate(schedule.nextRunAt)}</s-text>
+                        <s-text>{schedule.nextRunAtFormatted}</s-text>
                       </div>
                       <div className="cadence-mobile-meta-item">
                         <s-text color="subdued">Mode</s-text>

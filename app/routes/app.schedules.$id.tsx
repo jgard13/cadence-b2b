@@ -53,6 +53,23 @@ function extractNumericGid(gid: string | null): string | null {
   return last && /^\d+$/.test(last) ? last : null;
 }
 
+function formatDateTimeUtc(date: Date): string {
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+    timeZoneName: "short",
+  })
+    .format(date)
+    .replace(/\u202F/g, " ");
+}
+
 const VALID_FREQUENCIES = new Set<string>(Object.values(Frequency));
 const VALID_MODES = new Set<string>(Object.values(ExecutionMode));
 
@@ -144,6 +161,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       shopifyOrderId: log.shopifyOrderId,
       errorMessage: log.errorMessage,
       executedAt: log.executedAt.toISOString(),
+      executedAtFormatted: formatDateTimeUtc(log.executedAt),
     })),
     companies: companiesResult.companies,
     companiesLoadError: companiesResult.error,
@@ -409,22 +427,6 @@ export const action = async ({
   };
 };
 
-function formatDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-  return new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-    timeZoneName: "short",
-  }).format(date);
-}
-
 function getLogBadgeProps(status: ExecutionStatus): {
   label: string;
   tone: "success" | "warning" | "critical";
@@ -566,9 +568,7 @@ export default function EditSchedulePage() {
         {schedule.status === ScheduleStatus.OVERDUE_HOLD && (
           <s-banner tone="critical" heading="Schedule is on Overdue Hold">
             <s-paragraph>
-              An overdue invoice was detected on {schedule.companyLocationName}.
-              Once overdue invoices are settled in Shopify Admin, set the
-              schedule status back to Active and save to resume recurring runs.
+              {`An overdue invoice was detected on ${schedule.companyLocationName}. Once overdue invoices are settled in Shopify Admin, set the schedule status back to Active and save to resume recurring runs.`}
             </s-paragraph>
           </s-banner>
         )}
@@ -677,7 +677,7 @@ export default function EditSchedulePage() {
                         return (
                           <s-table-row key={log.id}>
                             <s-table-cell>
-                              <s-text>{formatDateTime(log.executedAt)}</s-text>
+                              <s-text>{log.executedAtFormatted}</s-text>
                             </s-table-cell>
                             <s-table-cell>
                               <s-badge tone={badge.tone}>{badge.label}</s-badge>
@@ -688,7 +688,7 @@ export default function EditSchedulePage() {
                                   href={`https://admin.shopify.com/store/${storeHandle}/draft_orders/${draftNumericId}`}
                                   target="_blank"
                                 >
-                                  #{draftNumericId}
+                                  {`#${draftNumericId}`}
                                 </s-link>
                               ) : (
                                 <s-text color="subdued">—</s-text>
@@ -700,7 +700,7 @@ export default function EditSchedulePage() {
                                   href={`https://admin.shopify.com/store/${storeHandle}/orders/${orderNumericId}`}
                                   target="_blank"
                                 >
-                                  #{orderNumericId}
+                                  {`#${orderNumericId}`}
                                 </s-link>
                               ) : (
                                 <s-text color="subdued">—</s-text>
@@ -739,7 +739,7 @@ export default function EditSchedulePage() {
                       <div className="cadence-mobile-card-header">
                         <div className="cadence-mobile-card-title">
                           <s-text type="strong">
-                            {formatDateTime(log.executedAt)}
+                            {log.executedAtFormatted}
                           </s-text>
                         </div>
                         <s-badge tone={badge.tone}>{badge.label}</s-badge>
@@ -753,7 +753,7 @@ export default function EditSchedulePage() {
                               href={`https://admin.shopify.com/store/${storeHandle}/draft_orders/${draftNumericId}`}
                               target="_blank"
                             >
-                              #{draftNumericId}
+                              {`#${draftNumericId}`}
                             </s-link>
                           ) : (
                             <s-text color="subdued">—</s-text>
@@ -766,7 +766,7 @@ export default function EditSchedulePage() {
                               href={`https://admin.shopify.com/store/${storeHandle}/orders/${orderNumericId}`}
                               target="_blank"
                             >
-                              #{orderNumericId}
+                              {`#${orderNumericId}`}
                             </s-link>
                           ) : (
                             <s-text color="subdued">—</s-text>
