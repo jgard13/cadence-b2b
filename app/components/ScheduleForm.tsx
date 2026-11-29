@@ -442,7 +442,7 @@ export function ScheduleForm({
               placeholder="Select a company"
               required
               error={errors.companyId}
-              disabled={companyOptions.length === 0}
+              disabled={companyOptions.length === 0 ? true : undefined}
               onChange={(e) => handleCompanyChange(e.currentTarget.value)}
             >
               <s-option value="">Select a company</s-option>
@@ -465,7 +465,9 @@ export function ScheduleForm({
                   ? `Location Net Terms: ${selectedLocation.paymentTermsName}`
                   : "B2B Catalog pricing and Net Terms are inherited from this location."
               }
-              disabled={!companyId || locationOptions.length === 0}
+              disabled={
+                !companyId || locationOptions.length === 0 ? true : undefined
+              }
               onChange={(e) => handleLocationChange(e.currentTarget.value)}
             >
               <s-option value="">Select a location</s-option>
@@ -692,7 +694,10 @@ export function ScheduleForm({
                 setStatus(e.currentTarget.value as ScheduleStatusValue)
               }
             >
-              <s-option value="ACTIVE" disabled={!planContext.canSetActive}>
+              <s-option
+                value="ACTIVE"
+                disabled={!planContext.canSetActive ? true : undefined}
+              >
                 Active
               </s-option>
               <s-option value="PAUSED">Paused</s-option>
@@ -707,7 +712,7 @@ export function ScheduleForm({
           <s-switch
             label="Overdue Invoice Hold (pause automatically if location has overdue invoices)"
             name="pauseOnOverdue"
-            checked={pauseOnOverdue}
+            checked={pauseOnOverdue ? true : undefined}
             details="Before creating a recurring order, CadenceB2B checks the Company Location for overdue Net Terms invoices. If any are overdue, the order is skipped and the schedule switches to Overdue Hold."
             onChange={(e) => setPauseOnOverdue(e.currentTarget.checked)}
           />
@@ -737,13 +742,17 @@ export function ScheduleForm({
       </s-section>
 
       <s-stack direction="inline" gap="base" justifyContent="end">
-        <s-button variant="secondary" href="/app" disabled={isSubmitting}>
+        <s-button
+          variant="secondary"
+          href="/app"
+          disabled={isSubmitting ? true : undefined}
+        >
           Cancel
         </s-button>
         <s-button
           variant="primary"
-          loading={isSubmitting}
-          disabled={isSubmitting}
+          loading={isSubmitting ? true : undefined}
+          disabled={isSubmitting ? true : undefined}
           onClick={handleSubmit}
         >
           {mode === "create" ? "Create schedule" : "Save changes"}

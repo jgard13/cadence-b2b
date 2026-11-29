@@ -481,9 +481,11 @@ export default function DashboardPage() {
                 {schedules.map((schedule) => {
                   const badge = getStatusBadgeProps(schedule.status);
                   const isRunningThis =
+                    fetcher.state !== "idle" &&
                     pendingScheduleId === schedule.id &&
                     pendingIntent === "run_now";
                   const isTogglingThis =
+                    fetcher.state !== "idle" &&
                     pendingScheduleId === schedule.id &&
                     pendingIntent === "toggle_status";
 
@@ -532,8 +534,8 @@ export default function DashboardPage() {
                           </s-button>
                           <s-button
                             variant="secondary"
-                            loading={isTogglingThis}
-                            disabled={isSubmitting}
+                            loading={isTogglingThis ? true : undefined}
+                            disabled={isSubmitting ? true : undefined}
                             onClick={() =>
                               submitAction("toggle_status", schedule.id)
                             }
@@ -544,8 +546,8 @@ export default function DashboardPage() {
                           </s-button>
                           <s-button
                             variant="primary"
-                            loading={isRunningThis}
-                            disabled={isSubmitting}
+                            loading={isRunningThis ? true : undefined}
+                            disabled={isSubmitting ? true : undefined}
                             onClick={() => submitAction("run_now", schedule.id)}
                           >
                             Run Now (Test)

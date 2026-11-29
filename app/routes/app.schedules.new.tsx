@@ -264,7 +264,9 @@ export default function NewSchedulePage() {
   const navigation = useNavigation();
   const submit = useSubmit();
 
-  const isSubmitting = navigation.state === "submitting";
+  const isSubmitting =
+    navigation.state !== "idle" &&
+    navigation.formMethod?.toUpperCase() === "POST";
 
   return (
     <s-page heading="Create recurring schedule" inlineSize="base">

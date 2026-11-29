@@ -251,6 +251,8 @@ export default function SettingsPage() {
   const pendingIntent = isSubmitting
     ? String(fetcher.formData?.get("intent") || "")
     : "";
+  const isSaving = isSubmitting && pendingIntent === "save";
+  const isSendingTest = isSubmitting && pendingIntent === "send_test";
 
   const emailError =
     clientEmailError ?? fetcher.data?.fieldErrors?.notificationEmail;
@@ -299,8 +301,8 @@ export default function SettingsPage() {
       <s-button
         slot="primary-action"
         variant="primary"
-        loading={pendingIntent === "save"}
-        disabled={isSubmitting}
+        loading={isSaving ? true : undefined}
+        disabled={isSubmitting ? true : undefined}
         onClick={handleSave}
       >
         Save settings
@@ -371,16 +373,16 @@ export default function SettingsPage() {
             <s-stack direction="inline" gap="base">
               <s-button
                 variant="primary"
-                loading={pendingIntent === "save"}
-                disabled={isSubmitting}
+                loading={isSaving ? true : undefined}
+                disabled={isSubmitting ? true : undefined}
                 onClick={handleSave}
               >
                 Save settings
               </s-button>
               <s-button
                 variant="secondary"
-                loading={pendingIntent === "send_test"}
-                disabled={isSubmitting}
+                loading={isSendingTest ? true : undefined}
+                disabled={isSubmitting ? true : undefined}
                 onClick={handleSendTest}
               >
                 Send test email

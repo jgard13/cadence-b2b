@@ -446,6 +446,9 @@ export default function EditSchedulePage() {
   const pendingIntent = isBusy
     ? String(fetcher.formData?.get("intent") || "")
     : "";
+  const isRunningNow = isBusy && pendingIntent === "run_now";
+  const isDeleting = isBusy && pendingIntent === "delete";
+  const isUpdating = isBusy && pendingIntent === "update";
 
   useEffect(() => {
     if (fetcher.data?.message) {
@@ -472,8 +475,8 @@ export default function EditSchedulePage() {
       <s-button
         slot="secondary-actions"
         variant="secondary"
-        loading={pendingIntent === "run_now"}
-        disabled={isBusy}
+        loading={isRunningNow ? true : undefined}
+        disabled={isBusy ? true : undefined}
         onClick={handleRunNow}
       >
         Run Now (Test)
@@ -482,8 +485,8 @@ export default function EditSchedulePage() {
         slot="secondary-actions"
         variant="secondary"
         tone="critical"
-        loading={pendingIntent === "delete"}
-        disabled={isBusy}
+        loading={isDeleting ? true : undefined}
+        disabled={isBusy ? true : undefined}
         onClick={handleDelete}
       >
         Delete
@@ -527,7 +530,7 @@ export default function EditSchedulePage() {
           companiesLoadError={companiesLoadError}
           planContext={planContext}
           serverErrors={fetcher.data?.errors}
-          isSubmitting={pendingIntent === "update"}
+          isSubmitting={isUpdating}
           initialValues={{
             name: schedule.name,
             companyId: schedule.companyId,
