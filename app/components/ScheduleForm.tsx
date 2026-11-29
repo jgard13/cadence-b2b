@@ -434,7 +434,7 @@ export function ScheduleForm({
             }}
           />
 
-          <s-grid gridTemplateColumns="repeat(2, 1fr)" gap="base">
+          <div className="cadence-form-grid-2">
             <s-select
               label="B2B Company"
               name="companyId"
@@ -477,7 +477,7 @@ export function ScheduleForm({
                 </s-option>
               ))}
             </s-select>
-          </s-grid>
+          </div>
 
           {contactOptions.length > 0 && (
             <s-select
@@ -524,7 +524,7 @@ export function ScheduleForm({
                     applied automatically when Shopify creates the draft order.
                   </s-text>
                 </s-stack>
-                <s-stack direction="inline" gap="base">
+                <div className="cadence-actions-wrap">
                   <s-button
                     type="button"
                     variant="secondary"
@@ -532,67 +532,115 @@ export function ScheduleForm({
                   >
                     Select products
                   </s-button>
-                </s-stack>
+                </div>
               </s-stack>
             </s-box>
           ) : (
             <s-stack direction="block" gap="base">
-              <s-table variant="auto">
-                <s-table-header-row>
-                  <s-table-header listSlot="primary">Product</s-table-header>
-                  <s-table-header>Variant</s-table-header>
-                  <s-table-header format="numeric">Quantity</s-table-header>
-                  <s-table-header>Remove</s-table-header>
-                </s-table-header-row>
-                <s-table-body>
-                  {lineItems.map((item) => (
-                    <s-table-row key={item.variantId}>
-                      <s-table-cell>
+              <div className="cadence-desktop-table">
+                <div className="cadence-table-scroll">
+                  <s-table variant="auto">
+                    <s-table-header-row>
+                      <s-table-header listSlot="primary">Product</s-table-header>
+                      <s-table-header>Variant</s-table-header>
+                      <s-table-header format="numeric">Quantity</s-table-header>
+                      <s-table-header>Remove</s-table-header>
+                    </s-table-header-row>
+                    <s-table-body>
+                      {lineItems.map((item) => (
+                        <s-table-row key={item.variantId}>
+                          <s-table-cell>
+                            <s-text type="strong">{item.productTitle}</s-text>
+                          </s-table-cell>
+                          <s-table-cell>
+                            <s-text color="subdued">
+                              {item.variantTitle || "Default"}
+                            </s-text>
+                          </s-table-cell>
+                          <s-table-cell>
+                            <s-number-field
+                              label="Quantity"
+                              labelAccessibilityVisibility="exclusive"
+                              inputMode="numeric"
+                              min={1}
+                              step={1}
+                              value={String(item.quantity)}
+                              onInput={(e) =>
+                                handleQuantityChange(
+                                  item.variantId,
+                                  e.currentTarget.value,
+                                )
+                              }
+                              onChange={(e) =>
+                                handleQuantityChange(
+                                  item.variantId,
+                                  e.currentTarget.value,
+                                )
+                              }
+                            />
+                          </s-table-cell>
+                          <s-table-cell>
+                            <s-button
+                              type="button"
+                              variant="tertiary"
+                              tone="critical"
+                              onClick={() =>
+                                handleRemoveLineItem(item.variantId)
+                              }
+                            >
+                              Remove
+                            </s-button>
+                          </s-table-cell>
+                        </s-table-row>
+                      ))}
+                    </s-table-body>
+                  </s-table>
+                </div>
+              </div>
+
+              <div className="cadence-mobile-cards">
+                {lineItems.map((item) => (
+                  <div key={item.variantId} className="cadence-mobile-card">
+                    <div className="cadence-mobile-card-header">
+                      <div className="cadence-mobile-card-title">
                         <s-text type="strong">{item.productTitle}</s-text>
-                      </s-table-cell>
-                      <s-table-cell>
                         <s-text color="subdued">
                           {item.variantTitle || "Default"}
                         </s-text>
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-number-field
-                          label="Quantity"
-                          labelAccessibilityVisibility="exclusive"
-                          inputMode="numeric"
-                          min={1}
-                          step={1}
-                          value={String(item.quantity)}
-                          onInput={(e) =>
-                            handleQuantityChange(
-                              item.variantId,
-                              e.currentTarget.value,
-                            )
-                          }
-                          onChange={(e) =>
-                            handleQuantityChange(
-                              item.variantId,
-                              e.currentTarget.value,
-                            )
-                          }
-                        />
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-button
-                          type="button"
-                          variant="tertiary"
-                          tone="critical"
-                          onClick={() => handleRemoveLineItem(item.variantId)}
-                        >
-                          Remove
-                        </s-button>
-                      </s-table-cell>
-                    </s-table-row>
-                  ))}
-                </s-table-body>
-              </s-table>
+                      </div>
+                      <s-button
+                        type="button"
+                        variant="tertiary"
+                        tone="critical"
+                        onClick={() => handleRemoveLineItem(item.variantId)}
+                      >
+                        Remove
+                      </s-button>
+                    </div>
+                    <s-number-field
+                      label="Quantity"
+                      inputMode="numeric"
+                      min={1}
+                      step={1}
+                      value={String(item.quantity)}
+                      onInput={(e) =>
+                        handleQuantityChange(
+                          item.variantId,
+                          e.currentTarget.value,
+                        )
+                      }
+                      onChange={(e) =>
+                        handleQuantityChange(
+                          item.variantId,
+                          e.currentTarget.value,
+                        )
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
 
-              <s-stack direction="inline" gap="base">
+              <div className="cadence-actions-wrap">
                 <s-button
                   type="button"
                   variant="secondary"
@@ -600,7 +648,7 @@ export function ScheduleForm({
                 >
                   Add more products
                 </s-button>
-              </s-stack>
+              </div>
             </s-stack>
           )}
         </s-stack>
@@ -608,7 +656,7 @@ export function ScheduleForm({
 
       <s-section heading="Cadence & Execution">
         <s-stack direction="block" gap="base">
-          <s-grid gridTemplateColumns="repeat(2, 1fr)" gap="base">
+          <div className="cadence-form-grid-2">
             <s-select
               label="Frequency"
               name="frequency"
@@ -637,7 +685,7 @@ export function ScheduleForm({
                 }));
               }}
             />
-          </s-grid>
+          </div>
 
           {frequency === "CUSTOM_DAYS" && (
             <s-number-field
@@ -660,7 +708,7 @@ export function ScheduleForm({
             />
           )}
 
-          <s-grid gridTemplateColumns="repeat(2, 1fr)" gap="base">
+          <div className="cadence-form-grid-2">
             <s-select
               label="Execution mode"
               name="executionMode"
@@ -707,7 +755,7 @@ export function ScheduleForm({
                 </s-option>
               )}
             </s-select>
-          </s-grid>
+          </div>
 
           <s-switch
             label="Overdue Invoice Hold (pause automatically if location has overdue invoices)"
@@ -741,7 +789,7 @@ export function ScheduleForm({
         </s-stack>
       </s-section>
 
-      <s-stack direction="inline" gap="base" justifyContent="end">
+      <div className="cadence-actions-wrap-end">
         <s-button
           variant="secondary"
           href="/app"
@@ -757,7 +805,7 @@ export function ScheduleForm({
         >
           {mode === "create" ? "Create schedule" : "Save changes"}
         </s-button>
-      </s-stack>
+      </div>
     </s-stack>
   );
 }

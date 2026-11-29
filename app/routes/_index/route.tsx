@@ -84,9 +84,15 @@ export default function Index() {
           color: #202223 !important;
           text-decoration: underline !important;
         }
+        @media (max-width: 480px) {
+          .cadence-login-card {
+            padding: 24px 20px !important;
+          }
+        }
       `}</style>
 
       <section
+        className="cadence-login-card"
         style={{
           width: "100%",
           maxWidth: "420px",
@@ -96,6 +102,7 @@ export default function Index() {
           boxShadow: "0 4px 16px rgba(0, 0, 0, 0.06)",
           padding: "32px",
           boxSizing: "border-box",
+          minWidth: 0,
         }}
       >
         <header style={{ marginBottom: "24px" }}>

@@ -370,7 +370,7 @@ export default function SettingsPage() {
               ))}
             </s-select>
 
-            <s-stack direction="inline" gap="base">
+            <div className="cadence-actions-wrap">
               <s-button
                 variant="primary"
                 loading={isSaving ? true : undefined}
@@ -387,7 +387,7 @@ export default function SettingsPage() {
               >
                 Send test email
               </s-button>
-            </s-stack>
+            </div>
           </s-stack>
         </s-section>
 

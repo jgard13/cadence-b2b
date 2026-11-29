@@ -580,15 +580,82 @@ export default function EditSchedulePage() {
               to test this schedule against Shopify B2B.
             </s-paragraph>
           ) : (
-            <s-table variant="auto">
-              <s-table-header-row>
-                <s-table-header listSlot="primary">Executed At</s-table-header>
-                <s-table-header>Status</s-table-header>
-                <s-table-header>Draft Order</s-table-header>
-                <s-table-header>Order</s-table-header>
-                <s-table-header>Details</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
+            <>
+              <div className="cadence-desktop-table">
+                <div className="cadence-table-scroll">
+                  <s-table variant="auto">
+                    <s-table-header-row>
+                      <s-table-header listSlot="primary">
+                        Executed At
+                      </s-table-header>
+                      <s-table-header>Status</s-table-header>
+                      <s-table-header>Draft Order</s-table-header>
+                      <s-table-header>Order</s-table-header>
+                      <s-table-header>Details</s-table-header>
+                    </s-table-header-row>
+                    <s-table-body>
+                      {logs.map((log) => {
+                        const badge = getLogBadgeProps(log.status);
+                        const draftNumericId = extractNumericGid(
+                          log.shopifyDraftOrderId,
+                        );
+                        const orderNumericId = extractNumericGid(
+                          log.shopifyOrderId,
+                        );
+
+                        return (
+                          <s-table-row key={log.id}>
+                            <s-table-cell>
+                              <s-text>{formatDateTime(log.executedAt)}</s-text>
+                            </s-table-cell>
+                            <s-table-cell>
+                              <s-badge tone={badge.tone}>{badge.label}</s-badge>
+                            </s-table-cell>
+                            <s-table-cell>
+                              {draftNumericId ? (
+                                <s-link
+                                  href={`https://admin.shopify.com/store/${storeHandle}/draft_orders/${draftNumericId}`}
+                                  target="_blank"
+                                >
+                                  #{draftNumericId}
+                                </s-link>
+                              ) : (
+                                <s-text color="subdued">—</s-text>
+                              )}
+                            </s-table-cell>
+                            <s-table-cell>
+                              {orderNumericId ? (
+                                <s-link
+                                  href={`https://admin.shopify.com/store/${storeHandle}/orders/${orderNumericId}`}
+                                  target="_blank"
+                                >
+                                  #{orderNumericId}
+                                </s-link>
+                              ) : (
+                                <s-text color="subdued">—</s-text>
+                              )}
+                            </s-table-cell>
+                            <s-table-cell>
+                              <s-text
+                                tone={
+                                  log.status === ExecutionStatus.FAILED
+                                    ? "critical"
+                                    : "auto"
+                                }
+                                color={log.errorMessage ? "base" : "subdued"}
+                              >
+                                {log.errorMessage || "—"}
+                              </s-text>
+                            </s-table-cell>
+                          </s-table-row>
+                        );
+                      })}
+                    </s-table-body>
+                  </s-table>
+                </div>
+              </div>
+
+              <div className="cadence-mobile-cards">
                 {logs.map((log) => {
                   const badge = getLogBadgeProps(log.status);
                   const draftNumericId = extractNumericGid(
@@ -597,54 +664,63 @@ export default function EditSchedulePage() {
                   const orderNumericId = extractNumericGid(log.shopifyOrderId);
 
                   return (
-                    <s-table-row key={log.id}>
-                      <s-table-cell>
-                        <s-text>{formatDateTime(log.executedAt)}</s-text>
-                      </s-table-cell>
-                      <s-table-cell>
+                    <div key={log.id} className="cadence-mobile-card">
+                      <div className="cadence-mobile-card-header">
+                        <div className="cadence-mobile-card-title">
+                          <s-text type="strong">
+                            {formatDateTime(log.executedAt)}
+                          </s-text>
+                        </div>
                         <s-badge tone={badge.tone}>{badge.label}</s-badge>
-                      </s-table-cell>
-                      <s-table-cell>
-                        {draftNumericId ? (
-                          <s-link
-                            href={`https://admin.shopify.com/store/${storeHandle}/draft_orders/${draftNumericId}`}
-                            target="_blank"
+                      </div>
+
+                      <div className="cadence-mobile-meta-grid">
+                        <div className="cadence-mobile-meta-item">
+                          <s-text color="subdued">Draft Order</s-text>
+                          {draftNumericId ? (
+                            <s-link
+                              href={`https://admin.shopify.com/store/${storeHandle}/draft_orders/${draftNumericId}`}
+                              target="_blank"
+                            >
+                              #{draftNumericId}
+                            </s-link>
+                          ) : (
+                            <s-text color="subdued">—</s-text>
+                          )}
+                        </div>
+                        <div className="cadence-mobile-meta-item">
+                          <s-text color="subdued">Order</s-text>
+                          {orderNumericId ? (
+                            <s-link
+                              href={`https://admin.shopify.com/store/${storeHandle}/orders/${orderNumericId}`}
+                              target="_blank"
+                            >
+                              #{orderNumericId}
+                            </s-link>
+                          ) : (
+                            <s-text color="subdued">—</s-text>
+                          )}
+                        </div>
+                      </div>
+
+                      {log.errorMessage && (
+                        <div className="cadence-break-word">
+                          <s-text
+                            tone={
+                              log.status === ExecutionStatus.FAILED
+                                ? "critical"
+                                : "auto"
+                            }
                           >
-                            #{draftNumericId}
-                          </s-link>
-                        ) : (
-                          <s-text color="subdued">—</s-text>
-                        )}
-                      </s-table-cell>
-                      <s-table-cell>
-                        {orderNumericId ? (
-                          <s-link
-                            href={`https://admin.shopify.com/store/${storeHandle}/orders/${orderNumericId}`}
-                            target="_blank"
-                          >
-                            #{orderNumericId}
-                          </s-link>
-                        ) : (
-                          <s-text color="subdued">—</s-text>
-                        )}
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-text
-                          tone={
-                            log.status === ExecutionStatus.FAILED
-                              ? "critical"
-                              : "auto"
-                          }
-                          color={log.errorMessage ? "base" : "subdued"}
-                        >
-                          {log.errorMessage || "—"}
-                        </s-text>
-                      </s-table-cell>
-                    </s-table-row>
+                            {log.errorMessage}
+                          </s-text>
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
-              </s-table-body>
-            </s-table>
+              </div>
+            </>
           )}
         </s-section>
       </s-stack>

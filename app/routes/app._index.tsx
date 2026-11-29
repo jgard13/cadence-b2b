@@ -412,7 +412,7 @@ export default function DashboardPage() {
           </s-banner>
         )}
 
-        <s-grid gridTemplateColumns="repeat(3, 1fr)" gap="base">
+        <div className="cadence-kpi-grid">
           <s-section heading="Active Schedules">
             <s-stack direction="block" gap="small-200">
               <s-heading>{kpis.activeSchedulesCount}</s-heading>
@@ -446,7 +446,7 @@ export default function DashboardPage() {
               </s-text>
             </s-stack>
           </s-section>
-        </s-grid>
+        </div>
 
         {schedules.length === 0 ? (
           <s-section>
@@ -467,98 +467,199 @@ export default function DashboardPage() {
           </s-section>
         ) : (
           <s-section heading="Recurring Schedules" padding="none">
-            <s-table variant="auto">
-              <s-table-header-row>
-                <s-table-header listSlot="primary">Company</s-table-header>
-                <s-table-header listSlot="secondary">Location</s-table-header>
-                <s-table-header>Frequency</s-table-header>
-                <s-table-header>Next Run Date</s-table-header>
-                <s-table-header>Mode</s-table-header>
-                <s-table-header>Status</s-table-header>
-                <s-table-header>Actions</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {schedules.map((schedule) => {
-                  const badge = getStatusBadgeProps(schedule.status);
-                  const isRunningThis =
-                    fetcher.state !== "idle" &&
-                    pendingScheduleId === schedule.id &&
-                    pendingIntent === "run_now";
-                  const isTogglingThis =
-                    fetcher.state !== "idle" &&
-                    pendingScheduleId === schedule.id &&
-                    pendingIntent === "toggle_status";
+            <div className="cadence-desktop-table">
+              <div className="cadence-table-scroll">
+                <div className="cadence-table-min-wide">
+                  <s-table variant="auto">
+                    <s-table-header-row>
+                      <s-table-header listSlot="primary">Company</s-table-header>
+                      <s-table-header listSlot="secondary">
+                        Location
+                      </s-table-header>
+                      <s-table-header>Frequency</s-table-header>
+                      <s-table-header>Next Run Date</s-table-header>
+                      <s-table-header>Mode</s-table-header>
+                      <s-table-header>Status</s-table-header>
+                      <s-table-header>Actions</s-table-header>
+                    </s-table-header-row>
+                    <s-table-body>
+                      {schedules.map((schedule) => {
+                        const badge = getStatusBadgeProps(schedule.status);
+                        const isRunningThis =
+                          fetcher.state !== "idle" &&
+                          pendingScheduleId === schedule.id &&
+                          pendingIntent === "run_now";
+                        const isTogglingThis =
+                          fetcher.state !== "idle" &&
+                          pendingScheduleId === schedule.id &&
+                          pendingIntent === "toggle_status";
 
-                  return (
-                    <s-table-row key={schedule.id}>
-                      <s-table-cell>
-                        <s-stack direction="block" gap="small-300">
-                          <s-link href={`/app/schedules/${schedule.id}`}>
-                            <s-text type="strong">{schedule.companyName}</s-text>
-                          </s-link>
-                          <s-text color="subdued">
-                            {schedule.name} ({schedule.lineItemCount}{" "}
-                            {schedule.lineItemCount === 1 ? "item" : "items"})
-                          </s-text>
-                        </s-stack>
-                      </s-table-cell>
-                      <s-table-cell>
+                        return (
+                          <s-table-row key={schedule.id}>
+                            <s-table-cell>
+                              <s-stack direction="block" gap="small-300">
+                                <s-link href={`/app/schedules/${schedule.id}`}>
+                                  <s-text type="strong">
+                                    {schedule.companyName}
+                                  </s-text>
+                                </s-link>
+                                <s-text color="subdued">
+                                  {schedule.name} ({schedule.lineItemCount}{" "}
+                                  {schedule.lineItemCount === 1
+                                    ? "item"
+                                    : "items"}
+                                  )
+                                </s-text>
+                              </s-stack>
+                            </s-table-cell>
+                            <s-table-cell>
+                              <s-text>{schedule.companyLocationName}</s-text>
+                            </s-table-cell>
+                            <s-table-cell>
+                              <s-text>
+                                {formatFrequency(
+                                  schedule.frequency,
+                                  schedule.intervalDays,
+                                )}
+                              </s-text>
+                            </s-table-cell>
+                            <s-table-cell>
+                              <s-text>{formatDate(schedule.nextRunAt)}</s-text>
+                            </s-table-cell>
+                            <s-table-cell>
+                              <s-text>
+                                {formatExecutionMode(schedule.executionMode)}
+                              </s-text>
+                            </s-table-cell>
+                            <s-table-cell>
+                              <s-badge tone={badge.tone}>{badge.label}</s-badge>
+                            </s-table-cell>
+                            <s-table-cell>
+                              <div className="cadence-table-actions">
+                                <s-button
+                                  variant="tertiary"
+                                  href={`/app/schedules/${schedule.id}`}
+                                >
+                                  Edit
+                                </s-button>
+                                <s-button
+                                  variant="secondary"
+                                  loading={isTogglingThis ? true : undefined}
+                                  disabled={isSubmitting ? true : undefined}
+                                  onClick={() =>
+                                    submitAction("toggle_status", schedule.id)
+                                  }
+                                >
+                                  {schedule.status === ScheduleStatus.ACTIVE
+                                    ? "Pause"
+                                    : "Resume"}
+                                </s-button>
+                                <s-button
+                                  variant="primary"
+                                  loading={isRunningThis ? true : undefined}
+                                  disabled={isSubmitting ? true : undefined}
+                                  onClick={() =>
+                                    submitAction("run_now", schedule.id)
+                                  }
+                                >
+                                  Run Now (Test)
+                                </s-button>
+                              </div>
+                            </s-table-cell>
+                          </s-table-row>
+                        );
+                      })}
+                    </s-table-body>
+                  </s-table>
+                </div>
+              </div>
+            </div>
+
+            <div className="cadence-mobile-cards">
+              {schedules.map((schedule) => {
+                const badge = getStatusBadgeProps(schedule.status);
+                const isRunningThis =
+                  fetcher.state !== "idle" &&
+                  pendingScheduleId === schedule.id &&
+                  pendingIntent === "run_now";
+                const isTogglingThis =
+                  fetcher.state !== "idle" &&
+                  pendingScheduleId === schedule.id &&
+                  pendingIntent === "toggle_status";
+
+                return (
+                  <div key={schedule.id} className="cadence-mobile-card">
+                    <div className="cadence-mobile-card-header">
+                      <div className="cadence-mobile-card-title">
+                        <s-link href={`/app/schedules/${schedule.id}`}>
+                          <s-text type="strong">{schedule.companyName}</s-text>
+                        </s-link>
+                        <s-text color="subdued">
+                          {schedule.name} ({schedule.lineItemCount}{" "}
+                          {schedule.lineItemCount === 1 ? "item" : "items"})
+                        </s-text>
+                      </div>
+                      <s-badge tone={badge.tone}>{badge.label}</s-badge>
+                    </div>
+
+                    <div className="cadence-mobile-meta-grid">
+                      <div className="cadence-mobile-meta-item">
+                        <s-text color="subdued">Location</s-text>
                         <s-text>{schedule.companyLocationName}</s-text>
-                      </s-table-cell>
-                      <s-table-cell>
+                      </div>
+                      <div className="cadence-mobile-meta-item">
+                        <s-text color="subdued">Frequency</s-text>
                         <s-text>
                           {formatFrequency(
                             schedule.frequency,
                             schedule.intervalDays,
                           )}
                         </s-text>
-                      </s-table-cell>
-                      <s-table-cell>
+                      </div>
+                      <div className="cadence-mobile-meta-item">
+                        <s-text color="subdued">Next Run Date</s-text>
                         <s-text>{formatDate(schedule.nextRunAt)}</s-text>
-                      </s-table-cell>
-                      <s-table-cell>
+                      </div>
+                      <div className="cadence-mobile-meta-item">
+                        <s-text color="subdued">Mode</s-text>
                         <s-text>
                           {formatExecutionMode(schedule.executionMode)}
                         </s-text>
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-badge tone={badge.tone}>{badge.label}</s-badge>
-                      </s-table-cell>
-                      <s-table-cell>
-                        <s-stack direction="inline" gap="small-200">
-                          <s-button
-                            variant="tertiary"
-                            href={`/app/schedules/${schedule.id}`}
-                          >
-                            Edit
-                          </s-button>
-                          <s-button
-                            variant="secondary"
-                            loading={isTogglingThis ? true : undefined}
-                            disabled={isSubmitting ? true : undefined}
-                            onClick={() =>
-                              submitAction("toggle_status", schedule.id)
-                            }
-                          >
-                            {schedule.status === ScheduleStatus.ACTIVE
-                              ? "Pause"
-                              : "Resume"}
-                          </s-button>
-                          <s-button
-                            variant="primary"
-                            loading={isRunningThis ? true : undefined}
-                            disabled={isSubmitting ? true : undefined}
-                            onClick={() => submitAction("run_now", schedule.id)}
-                          >
-                            Run Now (Test)
-                          </s-button>
-                        </s-stack>
-                      </s-table-cell>
-                    </s-table-row>
-                  );
-                })}
-              </s-table-body>
-            </s-table>
+                      </div>
+                    </div>
+
+                    <div className="cadence-table-actions">
+                      <s-button
+                        variant="tertiary"
+                        href={`/app/schedules/${schedule.id}`}
+                      >
+                        Edit
+                      </s-button>
+                      <s-button
+                        variant="secondary"
+                        loading={isTogglingThis ? true : undefined}
+                        disabled={isSubmitting ? true : undefined}
+                        onClick={() =>
+                          submitAction("toggle_status", schedule.id)
+                        }
+                      >
+                        {schedule.status === ScheduleStatus.ACTIVE
+                          ? "Pause"
+                          : "Resume"}
+                      </s-button>
+                      <s-button
+                        variant="primary"
+                        loading={isRunningThis ? true : undefined}
+                        disabled={isSubmitting ? true : undefined}
+                        onClick={() => submitAction("run_now", schedule.id)}
+                      >
+                        Run Now (Test)
+                      </s-button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </s-section>
         )}
       </s-stack>
