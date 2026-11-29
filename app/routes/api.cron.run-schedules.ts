@@ -65,6 +65,7 @@ async function handleRunDueSchedules(request: Request): Promise<Response> {
       succeeded: 0,
       overdueHolds: 0,
       failed: 0,
+      skippedNoSession: 0,
       durationMs: Date.now() - startedAt,
     });
   }
@@ -80,23 +81,42 @@ async function handleRunDueSchedules(request: Request): Promise<Response> {
     }
   }
 
-  // Preload ShopSettings notificationEmail per shop
+  // Preload ShopSettings notificationEmail and active offline sessions per shop
   const shopDomains = Array.from(schedulesByShop.keys());
-  const shopSettingsRows = await prisma.shopSettings.findMany({
-    where: { shop: { in: shopDomains } },
-    select: { shop: true, notificationEmail: true },
-  });
+  const [shopSettingsRows, offlineSessions] = await Promise.all([
+    prisma.shopSettings.findMany({
+      where: { shop: { in: shopDomains } },
+      select: { shop: true, notificationEmail: true },
+    }),
+    prisma.session.findMany({
+      where: {
+        shop: { in: shopDomains },
+        isOnline: false,
+      },
+      select: { shop: true },
+    }),
+  ]);
   const emailByShop = new Map<string, string | null>();
   for (const row of shopSettingsRows) {
     emailByShop.set(row.shop, row.notificationEmail);
   }
+  const shopsWithOfflineSession = new Set(offlineSessions.map((s) => s.shop));
 
   let processed = 0;
   let succeeded = 0;
   let overdueHolds = 0;
   let failed = 0;
+  let skippedNoSession = 0;
 
   for (const [shop, schedules] of schedulesByShop.entries()) {
+    if (!shopsWithOfflineSession.has(shop)) {
+      skippedNoSession += schedules.length;
+      console.warn(
+        `[CadenceB2B Cron] Skipping ${schedules.length} schedule(s) for ${shop}: no offline session found (app likely uninstalled).`,
+      );
+      continue;
+    }
+
     const shopNotificationEmail = emailByShop.get(shop) ?? null;
 
     let admin: Awaited<ReturnType<typeof unauthenticated.admin>>["admin"];
@@ -104,6 +124,19 @@ async function handleRunDueSchedules(request: Request): Promise<Response> {
       const context = await unauthenticated.admin(shop);
       admin = context.admin;
     } catch (authError) {
+      // Double-check if the session was removed concurrently (e.g. app uninstalled).
+      const remainingSession = await prisma.session.findFirst({
+        where: { shop, isOnline: false },
+        select: { id: true },
+      });
+      if (!remainingSession) {
+        skippedNoSession += schedules.length;
+        console.warn(
+          `[CadenceB2B Cron] Skipping ${schedules.length} schedule(s) for ${shop}: offline session no longer exists.`,
+        );
+        continue;
+      }
+
       const errorMessage =
         authError instanceof Error
           ? authError.message
@@ -201,6 +234,7 @@ async function handleRunDueSchedules(request: Request): Promise<Response> {
     succeeded,
     overdueHolds,
     failed,
+    skippedNoSession,
     durationMs: Date.now() - startedAt,
   });
 }

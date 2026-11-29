@@ -8,8 +8,10 @@ import { useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
+import { ScheduleStatus } from "../lib/scheduleTypes";
 import { authenticate } from "../shopify.server";
 import { sendTestEmail } from "../services/notifications.server";
+import { getActivePlanSafe } from "../services/shopifyB2B.server";
 
 const DEFAULT_TIMEZONE = "America/New_York";
 
@@ -52,20 +54,41 @@ function isValidTimezone(tz: string): boolean {
 }
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const { session } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
 
-  const settings = await prisma.shopSettings.findUnique({
-    where: { shop: session.shop },
-  });
+  const [settings, planResult, activeSchedulesCount] = await Promise.all([
+    prisma.shopSettings.findUnique({
+      where: { shop: session.shop },
+    }),
+    getActivePlanSafe(admin, { requestUrl: request.url }),
+    prisma.recurringSchedule.count({
+      where: {
+        shop: session.shop,
+        status: ScheduleStatus.ACTIVE,
+      },
+    }),
+  ]);
+
+  const planInfo = planResult.plan;
+  const appHandle = process.env.SHOPIFY_APP_HANDLE?.trim() || "cadenceb2b";
 
   return {
     shop: session.shop,
+    appHandle,
     notificationEmail: settings?.notificationEmail ?? "",
     defaultTimezone: settings?.defaultTimezone ?? DEFAULT_TIMEZONE,
     resendConfigured: Boolean(process.env.RESEND_API_KEY?.trim()),
     fromEmail:
       process.env.RESEND_FROM_EMAIL?.trim() ||
       "CadenceB2B <onboarding@resend.dev>",
+    plan: {
+      tier: planInfo.tier,
+      planName: planInfo.planName,
+      maxActiveSchedules: planInfo.maxActiveSchedules,
+      cancelAtEndOfCycle: planInfo.cancelAtEndOfCycle,
+      activeSchedulesCount,
+    },
+    planCheckError: planResult.error,
   };
 };
 
@@ -209,10 +232,13 @@ export const action = async ({
 export default function SettingsPage() {
   const {
     shop,
+    appHandle,
     notificationEmail: initialEmail,
     defaultTimezone: initialTimezone,
     resendConfigured,
     fromEmail,
+    plan,
+    planCheckError,
   } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<SettingsActionResponse>();
   const shopify = useAppBridge();
@@ -339,6 +365,49 @@ export default function SettingsPage() {
             <s-paragraph>{fetcher.data.message}</s-paragraph>
           </s-banner>
         )}
+
+        <s-section heading="Billing & Plan">
+          <s-stack direction="block" gap="base">
+            {planCheckError && (
+              <s-banner
+                tone="warning"
+                heading="Unable to verify your subscription plan right now"
+              >
+                <s-paragraph>
+                  We temporarily could not reach Shopify to confirm your current
+                  plan details. You can still view or change your subscription
+                  directly in Shopify Admin.
+                </s-paragraph>
+              </s-banner>
+            )}
+            <s-stack direction="block" gap="small-200">
+              <s-paragraph>
+                Current plan: <s-text type="strong">{plan.planName}</s-text>
+                {plan.cancelAtEndOfCycle
+                  ? " (scheduled to cancel at end of billing cycle)"
+                  : ""}
+              </s-paragraph>
+              <s-text color="subdued">
+                {plan.maxActiveSchedules !== null
+                  ? `${plan.activeSchedulesCount} of ${plan.maxActiveSchedules} active recurring ${plan.maxActiveSchedules === 1 ? "schedule" : "schedules"} used.`
+                  : `${plan.activeSchedulesCount} active recurring ${plan.activeSchedulesCount === 1 ? "schedule" : "schedules"} (unlimited on Scale plan).`}
+              </s-text>
+              <s-text color="subdued">
+                Upgrade, downgrade, or cancel your CadenceB2B subscription at
+                any time through Shopify Managed Pricing.
+              </s-text>
+            </s-stack>
+            <div className="cadence-actions-wrap">
+              <s-button
+                variant="secondary"
+                href={`shopify://admin/charges/${appHandle}/pricing_plans`}
+                target="_top"
+              >
+                Manage plan
+              </s-button>
+            </div>
+          </s-stack>
+        </s-section>
 
         <s-section heading="Notification Preferences">
           <s-stack direction="block" gap="base">

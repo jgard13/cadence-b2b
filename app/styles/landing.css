@@ -1,0 +1,21 @@
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #f6f6f7;
+}
+
+.cadence-cta-link:hover {
+  background-color: #303030 !important;
+}
+
+.cadence-landing-footer a:hover {
+  color: #202223 !important;
+  text-decoration: underline !important;
+}
+
+@media (max-width: 480px) {
+  .cadence-landing-card {
+    padding: 24px 20px !important;
+  }
+}

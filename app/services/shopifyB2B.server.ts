@@ -619,3 +619,29 @@ export async function getActivePlan(
 
   return mapSubscriptionToPlan(subscription, appHandle);
 }
+
+export interface SafeActivePlanResult {
+  plan: ActivePlanInfo;
+  error: string | null;
+}
+
+export async function getActivePlanSafe(
+  admin: AdminClient,
+  options?: GetActivePlanOptions,
+): Promise<SafeActivePlanResult> {
+  try {
+    const plan = await getActivePlan(admin, options);
+    return { plan, error: null };
+  } catch (error) {
+    console.error("[Billing] Failed to load active subscription in loader:", error);
+    const appHandle =
+      process.env.SHOPIFY_APP_HANDLE?.trim() || DEFAULT_APP_HANDLE;
+    return {
+      plan: mapSubscriptionToPlan(null, appHandle),
+      error:
+        error instanceof Error
+          ? error.message
+          : "Unable to verify subscription plan with Shopify.",
+    };
+  }
+}

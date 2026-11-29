@@ -1,22 +1,18 @@
 import type {
-  ActionFunctionArgs,
+  LinksFunction,
   LoaderFunctionArgs,
   MetaFunction,
 } from "react-router";
-import {
-  Form,
-  redirect,
-  useActionData,
-  useLoaderData,
-  useNavigation,
-} from "react-router";
+import { redirect } from "react-router";
+import landingStylesHref from "../../styles/landing.css?url";
 
-import { login } from "../../shopify.server";
-import { loginErrorMessage } from "./error.server";
+export const links: LinksFunction = () => [
+  { rel: "stylesheet", href: landingStylesHref },
+];
 
 export const meta: MetaFunction = () => {
   return [
-    { title: "CadenceB2B — Log in" },
+    { title: "CadenceB2B — Shopify B2B Recurring Orders" },
     {
       name: "description",
       content:
@@ -32,47 +28,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     throw redirect(`/app?${url.searchParams.toString()}`);
   }
 
-  return { showForm: Boolean(login) };
+  return null;
 };
-
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const errors = loginErrorMessage(await login(request));
-
-  return { errors };
-};
-
-const LOGIN_STYLES = `
-  html, body {
-    margin: 0;
-    padding: 0;
-    background-color: #f6f6f7;
-  }
-  .cadence-login-input:focus {
-    outline: none;
-    border-color: #1f1f1f !important;
-    box-shadow: 0 0 0 3px rgba(31, 31, 31, 0.12);
-  }
-  .cadence-login-button:hover:not(:disabled) {
-    background-color: #303030 !important;
-  }
-  .cadence-login-footer a:hover {
-    color: #202223 !important;
-    text-decoration: underline !important;
-  }
-  @media (max-width: 480px) {
-    .cadence-login-card {
-      padding: 24px 20px !important;
-    }
-  }
-`;
 
 export default function Index() {
-  const { showForm } = useLoaderData<typeof loader>();
-  const actionData = useActionData<typeof action>();
-  const navigation = useNavigation();
-  const errors = actionData?.errors;
-  const isSubmitting = navigation.state === "submitting";
-
   return (
     <main
       style={{
@@ -91,13 +50,11 @@ export default function Index() {
         margin: 0,
       }}
     >
-      <style dangerouslySetInnerHTML={{ __html: LOGIN_STYLES }} />
-
       <section
-        className="cadence-login-card"
+        className="cadence-landing-card"
         style={{
           width: "100%",
-          maxWidth: "420px",
+          maxWidth: "460px",
           backgroundColor: "#ffffff",
           border: "1px solid #e1e3e5",
           borderRadius: "12px",
@@ -107,7 +64,7 @@ export default function Index() {
           minWidth: 0,
         }}
       >
-        <header style={{ marginBottom: "24px" }}>
+        <header style={{ marginBottom: "20px" }}>
           <h1
             style={{
               margin: "0 0 8px 0",
@@ -133,82 +90,48 @@ export default function Index() {
           </p>
         </header>
 
-        {showForm && (
-          <Form method="post" style={{ display: "grid", gap: "16px" }}>
-            <div style={{ display: "grid", gap: "6px" }}>
-              <label
-                htmlFor="shop"
-                style={{
-                  fontSize: "13px",
-                  fontWeight: 600,
-                  color: "#202223",
-                }}
-              >
-                Shop domain
-              </label>
-              <input
-                id="shop"
-                className="cadence-login-input"
-                type="text"
-                name="shop"
-                placeholder="my-store.myshopify.com"
-                autoComplete="organization"
-                required
-                aria-invalid={Boolean(errors?.shop)}
-                aria-describedby="shop-helper"
-                style={{
-                  width: "100%",
-                  boxSizing: "border-box",
-                  padding: "10px 12px",
-                  fontSize: "14px",
-                  lineHeight: 1.4,
-                  color: "#202223",
-                  backgroundColor: "#ffffff",
-                  border: errors?.shop
-                    ? "1px solid #d72c0d"
-                    : "1px solid #c9cccf",
-                  borderRadius: "8px",
-                  transition: "border-color 0.15s ease, box-shadow 0.15s ease",
-                }}
-              />
-              <span
-                id="shop-helper"
-                style={{
-                  fontSize: "12px",
-                  lineHeight: 1.4,
-                  color: errors?.shop ? "#d72c0d" : "#6d7175",
-                }}
-              >
-                {errors?.shop ?? "e.g. my-store.myshopify.com"}
-              </span>
-            </div>
+        <div style={{ display: "grid", gap: "16px" }}>
+          <p
+            style={{
+              margin: 0,
+              fontSize: "14px",
+              lineHeight: 1.6,
+              color: "#202223",
+            }}
+          >
+            CadenceB2B runs directly inside your Shopify Admin. To get started,
+            install CadenceB2B from the Shopify App Store or open it from the{" "}
+            <strong>Apps</strong> section of your Shopify Admin.
+          </p>
 
-            <button
-              className="cadence-login-button"
-              type="submit"
-              disabled={isSubmitting}
-              style={{
-                width: "100%",
-                padding: "11px 16px",
-                fontSize: "14px",
-                fontWeight: 600,
-                lineHeight: 1.4,
-                color: "#ffffff",
-                backgroundColor: isSubmitting ? "#4a4a4a" : "#1f1f1f",
-                border: "none",
-                borderRadius: "8px",
-                cursor: isSubmitting ? "not-allowed" : "pointer",
-                transition: "background-color 0.15s ease",
-              }}
-            >
-              {isSubmitting ? "Logging in..." : "Log in"}
-            </button>
-          </Form>
-        )}
+          <a
+            className="cadence-cta-link"
+            href="https://cadenceb2b.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: "block",
+              width: "100%",
+              boxSizing: "border-box",
+              textAlign: "center",
+              padding: "11px 16px",
+              fontSize: "14px",
+              fontWeight: 600,
+              lineHeight: 1.4,
+              color: "#ffffff",
+              backgroundColor: "#1f1f1f",
+              borderRadius: "8px",
+              textDecoration: "none",
+              transition: "background-color 0.15s ease",
+            }}
+          >
+            Visit cadenceb2b.app
+          </a>
+        </div>
       </section>
 
       <footer
-        className="cadence-login-footer"
+        className="cadence-landing-footer"
         style={{
           marginTop: "20px",
           fontSize: "12px",

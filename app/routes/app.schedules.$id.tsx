@@ -26,6 +26,7 @@ import { authenticate } from "../shopify.server";
 import {
   buildManagedPricingUrl,
   getActivePlan,
+  getActivePlanSafe,
   getB2BCompanies,
   type B2BCompany,
 } from "../services/shopifyB2B.server";
@@ -81,7 +82,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     throw new Response("Missing schedule ID", { status: 400 });
   }
 
-  const [schedule, companiesResult, planInfo, activeSchedulesCount] =
+  const [schedule, companiesResult, planResult, activeSchedulesCount] =
     await Promise.all([
       prisma.recurringSchedule.findFirst({
         where: {
@@ -105,7 +106,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
               ? err.message
               : "Could not load B2B Companies from Shopify.",
         })),
-      getActivePlan(admin, { requestUrl: request.url }),
+      getActivePlanSafe(admin, { requestUrl: request.url }),
       prisma.recurringSchedule.count({
         where: {
           shop: session.shop,
@@ -113,6 +114,8 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         },
       }),
     ]);
+
+  const planInfo = planResult.plan;
 
   if (!schedule) {
     throw new Response("Schedule not found", { status: 404 });

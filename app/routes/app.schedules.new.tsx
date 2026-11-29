@@ -22,6 +22,7 @@ import { authenticate } from "../shopify.server";
 import {
   buildManagedPricingUrl,
   getActivePlan,
+  getActivePlanSafe,
   getB2BCompanies,
   type B2BCompany,
 } from "../services/shopifyB2B.server";
@@ -51,7 +52,7 @@ const VALID_MODES = new Set<string>(Object.values(ExecutionMode));
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
 
-  const [companiesResult, planInfo, activeSchedulesCount] = await Promise.all([
+  const [companiesResult, planResult, activeSchedulesCount] = await Promise.all([
     getB2BCompanies(admin)
       .then((companies) => ({ companies, error: null as string | null }))
       .catch((err: unknown) => ({
@@ -61,7 +62,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
             ? err.message
             : "Could not load B2B Companies from Shopify.",
       })),
-    getActivePlan(admin, { requestUrl: request.url }),
+    getActivePlanSafe(admin, { requestUrl: request.url }),
     prisma.recurringSchedule.count({
       where: {
         shop: session.shop,
@@ -69,6 +70,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       },
     }),
   ]);
+
+  const planInfo = planResult.plan;
 
   const appHandle = process.env.SHOPIFY_APP_HANDLE?.trim() || "cadenceb2b";
   const storeHandle = session.shop.replace(/\.myshopify\.com$/i, "");

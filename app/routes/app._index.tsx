@@ -18,6 +18,7 @@ import { authenticate } from "../shopify.server";
 import {
   buildManagedPricingUrl,
   getActivePlan,
+  getActivePlanSafe,
   hasAnyB2BCompanies,
 } from "../services/shopifyB2B.server";
 import { executeSchedule } from "../services/scheduleRunner.server";
@@ -38,7 +39,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-  const [schedules, ordersExecutedLast30Days, planInfo, b2bStatus] =
+  const [schedules, ordersExecutedLast30Days, planResult, b2bStatus] =
     await Promise.all([
       prisma.recurringSchedule.findMany({
         where: { shop: session.shop },
@@ -56,7 +57,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           executedAt: { gte: thirtyDaysAgo },
         },
       }),
-      getActivePlan(admin, { requestUrl: request.url }),
+      getActivePlanSafe(admin, { requestUrl: request.url }),
       hasAnyB2BCompanies(admin)
         .then((hasCompanies) => ({ hasCompanies, error: null as string | null }))
         .catch((err: unknown) => ({
@@ -67,6 +68,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
               : "Unable to query Shopify B2B Companies.",
         })),
     ]);
+
+  const planInfo = planResult.plan;
 
   const activeSchedulesCount = schedules.filter(
     (s) => s.status === ScheduleStatus.ACTIVE,
@@ -109,6 +112,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       storeHandle,
       pricingUrl,
     },
+    planCheckError: planResult.error,
     hasB2BCompanies: b2bStatus.hasCompanies,
     b2bCheckError: b2bStatus.error,
     companiesAdminUrl,
@@ -300,6 +304,7 @@ export default function DashboardPage() {
     schedules,
     kpis,
     plan,
+    planCheckError,
     hasB2BCompanies,
     b2bCheckError,
     companiesAdminUrl,
@@ -342,8 +347,37 @@ export default function DashboardPage() {
       >
         Create schedule
       </s-button>
+      <s-button
+        slot="secondary-actions"
+        variant="secondary"
+        href={`shopify://admin/charges/${appHandle}/pricing_plans`}
+        target="_top"
+      >
+        Manage plan
+      </s-button>
 
       <s-stack direction="block" gap="base">
+        {planCheckError && (
+          <s-banner
+            tone="warning"
+            heading="Unable to verify your subscription plan right now"
+          >
+            <s-paragraph>
+              We temporarily could not reach Shopify to confirm your active plan.
+              Your existing schedules will continue to display normally; refresh
+              or manage your plan in Shopify Admin if needed.
+            </s-paragraph>
+            <s-button
+              slot="secondary-actions"
+              variant="secondary"
+              href={`shopify://admin/charges/${appHandle}/pricing_plans`}
+              target="_top"
+            >
+              Manage plan
+            </s-button>
+          </s-banner>
+        )}
+
         {!hasB2BCompanies && (
           <s-banner
             tone="warning"
