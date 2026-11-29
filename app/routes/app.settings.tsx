@@ -355,20 +355,35 @@ export default function SettingsPage() {
               }}
             />
 
-            <s-select
-              label="Default timezone"
-              name="defaultTimezone"
-              value={defaultTimezone}
-              error={timezoneError}
-              details={`Store default timezone for ${shop}.`}
-              onChange={(e) => setDefaultTimezone(e.currentTarget.value)}
-            >
-              {timezoneOptions.map((tz) => (
-                <s-option key={tz.value} value={tz.value}>
-                  {tz.label}
-                </s-option>
-              ))}
-            </s-select>
+            <div className="cadence-field">
+              <label
+                htmlFor="settings-defaultTimezone"
+                className="cadence-field-label"
+              >
+                Default timezone
+              </label>
+              <select
+                id="settings-defaultTimezone"
+                name="defaultTimezone"
+                className={`cadence-select${timezoneError ? " cadence-select-error" : ""}`}
+                value={defaultTimezone}
+                aria-invalid={Boolean(timezoneError)}
+                onChange={(e) => setDefaultTimezone(e.target.value)}
+              >
+                {timezoneOptions.map((tz) => (
+                  <option key={tz.value} value={tz.value}>
+                    {tz.label}
+                  </option>
+                ))}
+              </select>
+              {timezoneError ? (
+                <span className="cadence-field-error">{timezoneError}</span>
+              ) : (
+                <span className="cadence-field-details">
+                  Store default timezone for {shop}.
+                </span>
+              )}
+            </div>
 
             <div className="cadence-actions-wrap">
               <s-button

@@ -129,6 +129,76 @@ export default function App() {
           overflow-wrap: anywhere;
           word-break: break-word;
         }
+        .cadence-router-link {
+          color: #005bd3;
+          text-decoration: none;
+          cursor: pointer;
+        }
+        .cadence-router-link:hover {
+          color: #004299;
+          text-decoration: underline;
+        }
+        .cadence-field {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          min-width: 0;
+          width: 100%;
+        }
+        .cadence-field-label {
+          font-size: 13px;
+          font-weight: 500;
+          line-height: 1.4;
+          color: #303030;
+        }
+        .cadence-select {
+          appearance: none;
+          -webkit-appearance: none;
+          width: 100%;
+          box-sizing: border-box;
+          min-height: 36px;
+          padding: 6px 32px 6px 12px;
+          font-family: inherit;
+          font-size: 13px;
+          line-height: 1.45;
+          color: #303030;
+          background-color: #ffffff;
+          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M6 8l4 4 4-4' stroke='%235c5f62' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+          background-repeat: no-repeat;
+          background-position: right 10px center;
+          background-size: 16px 16px;
+          border: 1px solid #8a8a8a;
+          border-radius: 8px;
+          cursor: pointer;
+          transition: border-color 0.12s ease, box-shadow 0.12s ease;
+        }
+        .cadence-select:focus {
+          outline: none;
+          border-color: #005bd3;
+          box-shadow: 0 0 0 2px rgba(0, 91, 211, 0.25);
+        }
+        .cadence-select:disabled {
+          background-color: #f1f1f1;
+          color: #8c9196;
+          border-color: #c9cccf;
+          cursor: not-allowed;
+        }
+        .cadence-select-error {
+          border-color: #d72c0d;
+          background-color: #fff4f4;
+        }
+        .cadence-field-details {
+          font-size: 12px;
+          line-height: 1.4;
+          color: #616161;
+          overflow-wrap: anywhere;
+        }
+        .cadence-field-error {
+          font-size: 12px;
+          line-height: 1.4;
+          color: #d72c0d;
+          overflow-wrap: anywhere;
+        }
         @media (max-width: 767px) {
           .cadence-kpi-grid {
             grid-template-columns: minmax(0, 1fr);

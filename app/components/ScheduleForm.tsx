@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import type { B2BCompany } from "../services/shopifyB2B.server";
 
@@ -92,6 +93,7 @@ export function ScheduleForm({
   onSubmitValues,
 }: ScheduleFormProps) {
   const shopify = useAppBridge();
+  const navigate = useNavigate();
 
   const [name, setName] = useState(initialValues.name);
   const [companyId, setCompanyId] = useState(initialValues.companyId);
@@ -129,6 +131,46 @@ export function ScheduleForm({
     initialValues.lineItems,
   );
   const [clientErrors, setClientErrors] = useState<ScheduleFormErrors>({});
+
+  useEffect(() => {
+    setName(initialValues.name);
+    setCompanyId(initialValues.companyId);
+    setCompanyName(initialValues.companyName);
+    setCompanyLocationId(initialValues.companyLocationId);
+    setCompanyLocationName(initialValues.companyLocationName);
+    setCompanyContactId(initialValues.companyContactId);
+    setFrequency(initialValues.frequency);
+    setIntervalDays(initialValues.intervalDays);
+    setExecutionMode(initialValues.executionMode);
+    setNextRunDate(initialValues.nextRunDate);
+    setPauseOnOverdue(initialValues.pauseOnOverdue);
+    setPoNumberPrefix(initialValues.poNumberPrefix);
+    setNote(initialValues.note);
+    setStatus(
+      !planContext.canSetActive && initialValues.status === "ACTIVE"
+        ? "PAUSED"
+        : initialValues.status,
+    );
+    setLineItems(initialValues.lineItems);
+    setClientErrors({});
+  }, [
+    initialValues.name,
+    initialValues.companyId,
+    initialValues.companyName,
+    initialValues.companyLocationId,
+    initialValues.companyLocationName,
+    initialValues.companyContactId,
+    initialValues.frequency,
+    initialValues.intervalDays,
+    initialValues.executionMode,
+    initialValues.nextRunDate,
+    initialValues.pauseOnOverdue,
+    initialValues.poNumberPrefix,
+    initialValues.note,
+    initialValues.status,
+    initialValues.lineItems,
+    planContext.canSetActive,
+  ]);
 
   const errors: ScheduleFormErrors = {
     ...serverErrors,
@@ -435,67 +477,99 @@ export function ScheduleForm({
           />
 
           <div className="cadence-form-grid-2">
-            <s-select
-              label="B2B Company"
-              name="companyId"
-              value={companyId}
-              placeholder="Select a company"
-              required
-              error={errors.companyId}
-              disabled={companyOptions.length === 0 ? true : undefined}
-              onChange={(e) => handleCompanyChange(e.currentTarget.value)}
-            >
-              <s-option value="">Select a company</s-option>
-              {companyOptions.map((company) => (
-                <s-option key={company.id} value={company.id}>
-                  {company.name}
-                </s-option>
-              ))}
-            </s-select>
+            <div className="cadence-field">
+              <label htmlFor="schedule-companyId" className="cadence-field-label">
+                B2B Company
+              </label>
+              <select
+                id="schedule-companyId"
+                name="companyId"
+                className={`cadence-select${errors.companyId ? " cadence-select-error" : ""}`}
+                value={companyId}
+                required
+                disabled={companyOptions.length === 0}
+                aria-invalid={Boolean(errors.companyId)}
+                onChange={(e) => handleCompanyChange(e.target.value)}
+              >
+                <option value="">Select a company</option>
+                {companyOptions.map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.name}
+                  </option>
+                ))}
+              </select>
+              {errors.companyId && (
+                <span className="cadence-field-error">{errors.companyId}</span>
+              )}
+            </div>
 
-            <s-select
-              label="Company Location"
-              name="companyLocationId"
-              value={companyLocationId}
-              placeholder="Select a location"
-              required
-              error={errors.companyLocationId}
-              details={
-                selectedLocation?.paymentTermsName
-                  ? `Location Net Terms: ${selectedLocation.paymentTermsName}`
-                  : "B2B Catalog pricing and Net Terms are inherited from this location."
-              }
-              disabled={
-                !companyId || locationOptions.length === 0 ? true : undefined
-              }
-              onChange={(e) => handleLocationChange(e.currentTarget.value)}
-            >
-              <s-option value="">Select a location</s-option>
-              {locationOptions.map((loc) => (
-                <s-option key={loc.id} value={loc.id}>
-                  {loc.name}
-                </s-option>
-              ))}
-            </s-select>
+            <div className="cadence-field">
+              <label
+                htmlFor="schedule-companyLocationId"
+                className="cadence-field-label"
+              >
+                Company Location
+              </label>
+              <select
+                id="schedule-companyLocationId"
+                name="companyLocationId"
+                className={`cadence-select${errors.companyLocationId ? " cadence-select-error" : ""}`}
+                value={companyLocationId}
+                required
+                disabled={!companyId || locationOptions.length === 0}
+                aria-invalid={Boolean(errors.companyLocationId)}
+                onChange={(e) => handleLocationChange(e.target.value)}
+              >
+                <option value="">Select a location</option>
+                {locationOptions.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
+                    {loc.name}
+                  </option>
+                ))}
+              </select>
+              {errors.companyLocationId ? (
+                <span className="cadence-field-error">
+                  {errors.companyLocationId}
+                </span>
+              ) : (
+                <span className="cadence-field-details">
+                  {selectedLocation?.paymentTermsName
+                    ? `Location Net Terms: ${selectedLocation.paymentTermsName}`
+                    : "B2B Catalog pricing and Net Terms are inherited from this location."}
+                </span>
+              )}
+            </div>
           </div>
 
           {contactOptions.length > 0 && (
-            <s-select
-              label="Company Contact (optional)"
-              name="companyContactId"
-              value={companyContactId}
-              details="Attached to the B2B purchasing company on created draft orders and receives invoices when Send Invoice mode is used."
-              onChange={(e) => setCompanyContactId(e.currentTarget.value)}
-            >
-              <s-option value="">None (use location default)</s-option>
-              {contactOptions.map((contact) => (
-                <s-option key={contact.id} value={contact.id}>
-                  {contact.displayName}
-                  {contact.email ? ` (${contact.email})` : ""}
-                  {contact.isMainContact ? " — Main Contact" : ""}
-                </s-option>
-              ))}
-            </s-select>
+            <div className="cadence-field">
+              <label
+                htmlFor="schedule-companyContactId"
+                className="cadence-field-label"
+              >
+                Company Contact (optional)
+              </label>
+              <select
+                id="schedule-companyContactId"
+                name="companyContactId"
+                className="cadence-select"
+                value={companyContactId}
+                onChange={(e) => setCompanyContactId(e.target.value)}
+              >
+                <option value="">None (use location default)</option>
+                {contactOptions.map((contact) => (
+                  <option key={contact.id} value={contact.id}>
+                    {contact.displayName}
+                    {contact.email ? ` (${contact.email})` : ""}
+                    {contact.isMainContact ? " — Main Contact" : ""}
+                  </option>
+                ))}
+              </select>
+              <span className="cadence-field-details">
+                Attached to the B2B purchasing company on created draft orders
+                and receives invoices when Send Invoice mode is used.
+              </span>
+            </div>
           )}
         </s-stack>
       </s-section>
@@ -657,19 +731,25 @@ export function ScheduleForm({
       <s-section heading="Cadence & Execution">
         <s-stack direction="block" gap="base">
           <div className="cadence-form-grid-2">
-            <s-select
-              label="Frequency"
-              name="frequency"
-              value={frequency}
-              onChange={(e) =>
-                setFrequency(e.currentTarget.value as FrequencyValue)
-              }
-            >
-              <s-option value="WEEKLY">Weekly (every 7 days)</s-option>
-              <s-option value="BIWEEKLY">Biweekly (every 14 days)</s-option>
-              <s-option value="MONTHLY">Monthly</s-option>
-              <s-option value="CUSTOM_DAYS">Custom interval (days)</s-option>
-            </s-select>
+            <div className="cadence-field">
+              <label htmlFor="schedule-frequency" className="cadence-field-label">
+                Frequency
+              </label>
+              <select
+                id="schedule-frequency"
+                name="frequency"
+                className="cadence-select"
+                value={frequency}
+                onChange={(e) =>
+                  setFrequency(e.target.value as FrequencyValue)
+                }
+              >
+                <option value="WEEKLY">Weekly (every 7 days)</option>
+                <option value="BIWEEKLY">Biweekly (every 14 days)</option>
+                <option value="MONTHLY">Monthly</option>
+                <option value="CUSTOM_DAYS">Custom interval (days)</option>
+              </select>
+            </div>
 
             <s-date-field
               label="Next run date"
@@ -709,52 +789,66 @@ export function ScheduleForm({
           )}
 
           <div className="cadence-form-grid-2">
-            <s-select
-              label="Execution mode"
-              name="executionMode"
-              value={executionMode}
-              details="Controls how Shopify handles each generated draft order."
-              onChange={(e) =>
-                setExecutionMode(e.currentTarget.value as ExecutionModeValue)
-              }
-            >
-              <s-option value="DRAFT_ONLY">
-                Draft Only — Create B2B draft order
-              </s-option>
-              <s-option value="SEND_INVOICE">
-                Send Invoice — Create draft & email invoice
-              </s-option>
-              <s-option value="COMPLETE_NET_TERMS">
-                Complete (Net Terms) — Finalize with payment pending
-              </s-option>
-            </s-select>
-
-            <s-select
-              label="Schedule status"
-              name="status"
-              value={status}
-              details={
-                !planContext.canSetActive
-                  ? `Active limit reached on ${planContext.planName} plan. Save as Paused or upgrade.`
-                  : "Active schedules execute automatically on their Next Run Date."
-              }
-              onChange={(e) =>
-                setStatus(e.currentTarget.value as ScheduleStatusValue)
-              }
-            >
-              <s-option
-                value="ACTIVE"
-                disabled={!planContext.canSetActive ? true : undefined}
+            <div className="cadence-field">
+              <label
+                htmlFor="schedule-executionMode"
+                className="cadence-field-label"
               >
-                Active
-              </s-option>
-              <s-option value="PAUSED">Paused</s-option>
-              {status === "OVERDUE_HOLD" && (
-                <s-option value="OVERDUE_HOLD" disabled>
-                  Overdue Hold
-                </s-option>
-              )}
-            </s-select>
+                Execution mode
+              </label>
+              <select
+                id="schedule-executionMode"
+                name="executionMode"
+                className="cadence-select"
+                value={executionMode}
+                onChange={(e) =>
+                  setExecutionMode(e.target.value as ExecutionModeValue)
+                }
+              >
+                <option value="DRAFT_ONLY">
+                  Draft Only — Create B2B draft order
+                </option>
+                <option value="SEND_INVOICE">
+                  Send Invoice — Create draft &amp; email invoice
+                </option>
+                <option value="COMPLETE_NET_TERMS">
+                  Complete (Net Terms) — Finalize with payment pending
+                </option>
+              </select>
+              <span className="cadence-field-details">
+                Controls how Shopify handles each generated draft order.
+              </span>
+            </div>
+
+            <div className="cadence-field">
+              <label htmlFor="schedule-status" className="cadence-field-label">
+                Schedule status
+              </label>
+              <select
+                id="schedule-status"
+                name="status"
+                className="cadence-select"
+                value={status}
+                onChange={(e) =>
+                  setStatus(e.target.value as ScheduleStatusValue)
+                }
+              >
+                <option value="ACTIVE" disabled={!planContext.canSetActive}>
+                  Active
+                </option>
+                <option value="PAUSED">Paused</option>
+                {status === "OVERDUE_HOLD" && (
+                  <option value="OVERDUE_HOLD" disabled>
+                    Overdue Hold
+                  </option>
+                )}
+              </select>
+              <span className="cadence-field-details">
+                {!planContext.canSetActive
+                  ? `Active limit reached on ${planContext.planName} plan. Save as Paused or upgrade.`
+                  : "Active schedules execute automatically on their Next Run Date."}
+              </span>
+            </div>
           </div>
 
           <s-switch
@@ -791,13 +885,15 @@ export function ScheduleForm({
 
       <div className="cadence-actions-wrap-end">
         <s-button
+          type="button"
           variant="secondary"
-          href="/app"
           disabled={isSubmitting ? true : undefined}
+          onClick={() => navigate("/app")}
         >
           Cancel
         </s-button>
         <s-button
+          type="button"
           variant="primary"
           loading={isSubmitting ? true : undefined}
           disabled={isSubmitting ? true : undefined}

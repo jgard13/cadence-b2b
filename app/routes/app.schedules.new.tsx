@@ -7,6 +7,7 @@ import {
   redirect,
   useActionData,
   useLoaderData,
+  useNavigate,
   useNavigation,
   useSubmit,
 } from "react-router";
@@ -261,6 +262,7 @@ export default function NewSchedulePage() {
   const { companies, companiesLoadError, defaultNextRunDate, planContext } =
     useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
+  const navigate = useNavigate();
   const navigation = useNavigation();
   const submit = useSubmit();
 
@@ -270,7 +272,14 @@ export default function NewSchedulePage() {
 
   return (
     <s-page heading="Create recurring schedule" inlineSize="base">
-      <s-link slot="breadcrumb-actions" href="/app">
+      <s-link
+        slot="breadcrumb-actions"
+        href="/app"
+        onClick={(e) => {
+          e.preventDefault();
+          navigate("/app");
+        }}
+      >
         Schedules
       </s-link>
 

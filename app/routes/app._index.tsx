@@ -4,7 +4,7 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { Link, useFetcher, useLoaderData, useNavigate } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import {
   ExecutionMode,
@@ -305,6 +305,7 @@ export default function DashboardPage() {
     companiesAdminUrl,
   } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<ActionResponse>();
+  const navigate = useNavigate();
   const shopify = useAppBridge();
 
   const isSubmitting = fetcher.state !== "idle";
@@ -335,8 +336,9 @@ export default function DashboardPage() {
     <s-page heading="CadenceB2B" inlineSize="large">
       <s-button
         slot="primary-action"
+        type="button"
         variant="primary"
-        href="/app/schedules/new"
+        onClick={() => navigate("/app/schedules/new")}
       >
         Create schedule
       </s-button>
@@ -458,8 +460,9 @@ export default function DashboardPage() {
               </s-text>
               <s-button
                 slot="primary-action"
+                type="button"
                 variant="primary"
-                href="/app/schedules/new"
+                onClick={() => navigate("/app/schedules/new")}
               >
                 Create schedule
               </s-button>
@@ -498,11 +501,14 @@ export default function DashboardPage() {
                           <s-table-row key={schedule.id}>
                             <s-table-cell>
                               <s-stack direction="block" gap="small-300">
-                                <s-link href={`/app/schedules/${schedule.id}`}>
+                                <Link
+                                  to={`/app/schedules/${schedule.id}`}
+                                  className="cadence-router-link"
+                                >
                                   <s-text type="strong">
                                     {schedule.companyName}
                                   </s-text>
-                                </s-link>
+                                </Link>
                                 <s-text color="subdued">
                                   {schedule.name} ({schedule.lineItemCount}{" "}
                                   {schedule.lineItemCount === 1
@@ -537,8 +543,11 @@ export default function DashboardPage() {
                             <s-table-cell>
                               <div className="cadence-table-actions">
                                 <s-button
+                                  type="button"
                                   variant="tertiary"
-                                  href={`/app/schedules/${schedule.id}`}
+                                  onClick={() =>
+                                    navigate(`/app/schedules/${schedule.id}`)
+                                  }
                                 >
                                   Edit
                                 </s-button>
@@ -591,9 +600,12 @@ export default function DashboardPage() {
                   <div key={schedule.id} className="cadence-mobile-card">
                     <div className="cadence-mobile-card-header">
                       <div className="cadence-mobile-card-title">
-                        <s-link href={`/app/schedules/${schedule.id}`}>
+                        <Link
+                          to={`/app/schedules/${schedule.id}`}
+                          className="cadence-router-link"
+                        >
                           <s-text type="strong">{schedule.companyName}</s-text>
-                        </s-link>
+                        </Link>
                         <s-text color="subdued">
                           {schedule.name} ({schedule.lineItemCount}{" "}
                           {schedule.lineItemCount === 1 ? "item" : "items"})
@@ -630,8 +642,11 @@ export default function DashboardPage() {
 
                     <div className="cadence-table-actions">
                       <s-button
+                        type="button"
                         variant="tertiary"
-                        href={`/app/schedules/${schedule.id}`}
+                        onClick={() =>
+                          navigate(`/app/schedules/${schedule.id}`)
+                        }
                       >
                         Edit
                       </s-button>

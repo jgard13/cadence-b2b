@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -8,6 +8,10 @@ import {
   redirect,
   useFetcher,
   useLoaderData,
+  useNavigate,
+  useNavigation,
+  useRouteError,
+  useSubmit,
 } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import {
@@ -194,9 +198,15 @@ export const action = async ({
   const intent = String(formData.get("intent") || "update");
 
   if (intent === "delete") {
-    await prisma.recurringSchedule.delete({
-      where: { id: existing.id },
+    const deleted = await prisma.recurringSchedule.deleteMany({
+      where: {
+        id: existing.id,
+        shop: session.shop,
+      },
     });
+    if (deleted.count === 0) {
+      throw new Response("Schedule not found", { status: 404 });
+    }
     return redirect("/app");
   }
 
@@ -410,6 +420,7 @@ function formatDateTime(iso: string): string {
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "UTC",
     timeZoneName: "short",
   }).format(date);
 }
@@ -440,15 +451,26 @@ export default function EditSchedulePage() {
     planContext,
   } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<ScheduleDetailActionResult>();
+  const navigate = useNavigate();
+  const navigation = useNavigation();
+  const submit = useSubmit();
   const shopify = useAppBridge();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
-  const isBusy = fetcher.state !== "idle";
-  const pendingIntent = isBusy
+  const isFetcherBusy = fetcher.state !== "idle";
+  const pendingFetcherIntent = isFetcherBusy
     ? String(fetcher.formData?.get("intent") || "")
     : "";
-  const isRunningNow = isBusy && pendingIntent === "run_now";
-  const isDeleting = isBusy && pendingIntent === "delete";
-  const isUpdating = isBusy && pendingIntent === "update";
+  const isDeleting =
+    navigation.state !== "idle" &&
+    String(navigation.formData?.get("intent") || "") === "delete";
+  const isBusy = isFetcherBusy || isDeleting;
+  const isRunningNow = isFetcherBusy && pendingFetcherIntent === "run_now";
+  const isUpdating = isFetcherBusy && pendingFetcherIntent === "update";
+
+  useEffect(() => {
+    setConfirmingDelete(false);
+  }, [schedule.id]);
 
   useEffect(() => {
     if (fetcher.data?.message) {
@@ -462,18 +484,33 @@ export default function EditSchedulePage() {
     fetcher.submit({ intent: "run_now" }, { method: "POST" });
   };
 
-  const handleDelete = () => {
-    fetcher.submit({ intent: "delete" }, { method: "POST" });
+  const handleRequestDelete = () => {
+    setConfirmingDelete(true);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleConfirmDelete = () => {
+    submit({ intent: "delete" }, { method: "POST" });
   };
 
   return (
     <s-page heading={schedule.name} inlineSize="base">
-      <s-link slot="breadcrumb-actions" href="/app">
+      <s-link
+        slot="breadcrumb-actions"
+        href="/app"
+        onClick={(e) => {
+          e.preventDefault();
+          navigate("/app");
+        }}
+      >
         Schedules
       </s-link>
 
       <s-button
         slot="secondary-actions"
+        type="button"
         variant="secondary"
         loading={isRunningNow ? true : undefined}
         disabled={isBusy ? true : undefined}
@@ -483,16 +520,49 @@ export default function EditSchedulePage() {
       </s-button>
       <s-button
         slot="secondary-actions"
+        type="button"
         variant="secondary"
         tone="critical"
         loading={isDeleting ? true : undefined}
         disabled={isBusy ? true : undefined}
-        onClick={handleDelete}
+        onClick={handleRequestDelete}
       >
         Delete
       </s-button>
 
       <s-stack direction="block" gap="large">
+        {confirmingDelete && (
+          <s-banner
+            tone="critical"
+            heading={`Delete "${schedule.name}"?`}
+          >
+            <s-paragraph>
+              This will permanently remove this recurring schedule and its
+              execution history. Existing Shopify draft orders and orders will
+              not be affected.
+            </s-paragraph>
+            <div className="cadence-actions-wrap" style={{ marginTop: "8px" }}>
+              <s-button
+                type="button"
+                variant="primary"
+                tone="critical"
+                loading={isDeleting ? true : undefined}
+                disabled={isBusy ? true : undefined}
+                onClick={handleConfirmDelete}
+              >
+                Confirm delete
+              </s-button>
+              <s-button
+                type="button"
+                variant="secondary"
+                disabled={isBusy ? true : undefined}
+                onClick={() => setConfirmingDelete(false)}
+              >
+                Cancel
+              </s-button>
+            </div>
+          </s-banner>
+        )}
         {schedule.status === ScheduleStatus.OVERDUE_HOLD && (
           <s-banner tone="critical" heading="Schedule is on Overdue Hold">
             <s-paragraph>
@@ -525,6 +595,7 @@ export default function EditSchedulePage() {
         )}
 
         <ScheduleForm
+          key={schedule.id}
           mode="edit"
           companies={companies}
           companiesLoadError={companiesLoadError}
@@ -723,9 +794,56 @@ export default function EditSchedulePage() {
             </>
           )}
         </s-section>
+
+        <s-section heading="Danger Zone">
+          <s-stack direction="block" gap="base">
+            <s-paragraph color="subdued">
+              Deleting this recurring schedule stops all future automated runs
+              and removes its execution history from CadenceB2B.
+            </s-paragraph>
+            {confirmingDelete ? (
+              <div className="cadence-actions-wrap">
+                <s-button
+                  type="button"
+                  variant="primary"
+                  tone="critical"
+                  loading={isDeleting ? true : undefined}
+                  disabled={isBusy ? true : undefined}
+                  onClick={handleConfirmDelete}
+                >
+                  Confirm delete
+                </s-button>
+                <s-button
+                  type="button"
+                  variant="secondary"
+                  disabled={isBusy ? true : undefined}
+                  onClick={() => setConfirmingDelete(false)}
+                >
+                  Cancel
+                </s-button>
+              </div>
+            ) : (
+              <div className="cadence-actions-wrap">
+                <s-button
+                  type="button"
+                  variant="secondary"
+                  tone="critical"
+                  disabled={isBusy ? true : undefined}
+                  onClick={() => setConfirmingDelete(true)}
+                >
+                  Delete schedule
+                </s-button>
+              </div>
+            )}
+          </s-stack>
+        </s-section>
       </s-stack>
     </s-page>
   );
+}
+
+export function ErrorBoundary() {
+  return boundary.error(useRouteError());
 }
 
 export const headers: HeadersFunction = (headersArgs) => {
