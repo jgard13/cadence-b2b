@@ -8,12 +8,50 @@ export const Frequency = {
 export type Frequency = (typeof Frequency)[keyof typeof Frequency];
 
 export const ExecutionMode = {
-  DRAFT_ONLY: "DRAFT_ONLY",
   SEND_INVOICE: "SEND_INVOICE",
-  COMPLETE_NET_TERMS: "COMPLETE_NET_TERMS",
+  DRAFT_ONLY: "DRAFT_ONLY",
 } as const;
 
 export type ExecutionMode = (typeof ExecutionMode)[keyof typeof ExecutionMode];
+
+const LEGACY_SEND_INVOICE_MODES = new Set<string>([
+  "COMPLETE_NET_TERMS",
+  "AUTO_COMPLETE",
+]);
+
+/**
+ * Normalizes any persisted execution mode (including legacy auto-complete values
+ * stored in PostgreSQL before the Shopify Checkout-only update) to a valid mode.
+ */
+export function normalizeExecutionMode(
+  mode: string | null | undefined,
+): ExecutionMode {
+  if (mode === ExecutionMode.DRAFT_ONLY) {
+    return ExecutionMode.DRAFT_ONLY;
+  }
+  return ExecutionMode.SEND_INVOICE;
+}
+
+/**
+ * Parses and validates an execution mode submitted from a form/API request.
+ * Legacy auto-complete values normalize to SEND_INVOICE; any other unknown
+ * value returns null so callers can reject it.
+ */
+export function parseExecutionModeInput(
+  rawMode: string | null | undefined,
+): ExecutionMode | null {
+  const trimmed = String(rawMode || "").trim();
+  if (trimmed === ExecutionMode.SEND_INVOICE) {
+    return ExecutionMode.SEND_INVOICE;
+  }
+  if (trimmed === ExecutionMode.DRAFT_ONLY) {
+    return ExecutionMode.DRAFT_ONLY;
+  }
+  if (LEGACY_SEND_INVOICE_MODES.has(trimmed)) {
+    return ExecutionMode.SEND_INVOICE;
+  }
+  return null;
+}
 
 export const ScheduleStatus = {
   ACTIVE: "ACTIVE",

@@ -484,9 +484,9 @@ export default function SettingsPage() {
             </s-paragraph>
             <s-unordered-list>
               <s-list-item>
-                <s-text type="strong">Order Executed:</s-text> Confirms the
-                schedule, B2B Company, Company Location, created Draft Order or
-                Order number, and includes a direct link to Shopify Admin.
+                <s-text type="strong">Draft Order Created:</s-text> Confirms
+                the schedule, B2B Company, Company Location, created Shopify
+                Draft Order number, and includes a direct link to Shopify Admin.
               </s-list-item>
               <s-list-item>
                 <s-text type="strong">Overdue Hold Alert:</s-text> Urgent alert

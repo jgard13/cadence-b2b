@@ -19,6 +19,8 @@ import {
   ExecutionStatus,
   Frequency,
   ScheduleStatus,
+  normalizeExecutionMode,
+  parseExecutionModeInput,
 } from "../lib/scheduleTypes";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
@@ -72,7 +74,6 @@ function formatDateTimeUtc(date: Date): string {
 }
 
 const VALID_FREQUENCIES = new Set<string>(Object.values(Frequency));
-const VALID_MODES = new Set<string>(Object.values(ExecutionMode));
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
@@ -143,7 +144,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       companyContactId: schedule.companyContactId ?? "",
       frequency: schedule.frequency,
       intervalDays: schedule.intervalDays ? String(schedule.intervalDays) : "30",
-      executionMode: schedule.executionMode,
+      executionMode: normalizeExecutionMode(schedule.executionMode),
       nextRunDate: schedule.nextRunAt.toISOString().slice(0, 10),
       lastRunAt: schedule.lastRunAt ? schedule.lastRunAt.toISOString() : null,
       pauseOnOverdue: schedule.pauseOnOverdue,
@@ -262,7 +263,7 @@ export const action = async ({
   const rawFrequency = String(formData.get("frequency") || existing.frequency);
   const rawIntervalDays = String(formData.get("intervalDays") || "").trim();
   const rawExecutionMode = String(
-    formData.get("executionMode") || existing.executionMode,
+    formData.get("executionMode") || normalizeExecutionMode(existing.executionMode),
   );
   const nextRunDateStr = String(formData.get("nextRunDate") || "").trim();
   const pauseOnOverdue = formData.get("pauseOnOverdue") === "true";
@@ -297,9 +298,13 @@ export const action = async ({
   const frequency = VALID_FREQUENCIES.has(rawFrequency)
     ? (rawFrequency as Frequency)
     : existing.frequency;
-  const executionMode = VALID_MODES.has(rawExecutionMode)
-    ? (rawExecutionMode as ExecutionMode)
-    : existing.executionMode;
+  const parsedExecutionMode = parseExecutionModeInput(rawExecutionMode);
+  if (!parsedExecutionMode) {
+    errors.executionMode =
+      "Select a valid execution mode (Send Invoice or Draft Only).";
+  }
+  const executionMode =
+    parsedExecutionMode ?? normalizeExecutionMode(existing.executionMode);
 
   let intervalDays: number | null = null;
   if (frequency === Frequency.CUSTOM_DAYS) {
@@ -656,10 +661,21 @@ export default function EditSchedulePage() {
           {logs.length === 0 ? (
             <s-paragraph color="subdued">
               No executions recorded yet. Click &quot;Run Now (Test)&quot; above
-              to test this schedule against Shopify B2B.
+              to create a test B2B Draft Order (and send a Shopify Checkout
+              invoice in Send Invoice mode). Final orders are only created when
+              the buyer completes Shopify Checkout or the merchant manages the
+              draft order in Shopify Admin.
             </s-paragraph>
           ) : (
             <>
+              <div style={{ padding: "12px 16px" }}>
+                <s-text color="subdued">
+                  CadenceB2B creates Shopify Draft Orders and emails official
+                  Shopify Checkout invoices. Final orders are created only when
+                  the buyer completes Shopify Checkout (or the merchant manages
+                  the draft in Shopify Admin).
+                </s-text>
+              </div>
               <div className="cadence-desktop-table">
                 <div className="cadence-table-scroll">
                   <s-table variant="auto">

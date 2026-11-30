@@ -1,14 +1,16 @@
 import {
-  ExecutionMode,
   ExecutionStatus,
   Frequency,
   ScheduleStatus,
 } from "@prisma/client";
 import prisma from "../db.server";
 import {
+  ExecutionMode,
+  normalizeExecutionMode,
+} from "../lib/scheduleTypes";
+import {
   MISSING_COMPANY_CONTACT_ERROR,
   checkLocationOverdueOrders,
-  completeDraftOrderNetTerms,
   createB2BDraftOrder,
   formatUserErrors,
   resolveCompanyContactId,
@@ -31,8 +33,7 @@ export interface ExecuteScheduleResult {
   message: string;
   draftOrderId?: string | null;
   draftOrderName?: string | null;
-  orderId?: string | null;
-  orderName?: string | null;
+  invoiceUrl?: string | null;
   overdueOrderNames?: string[];
 }
 
@@ -135,8 +136,7 @@ export async function executeSchedule(
 
   let draftOrderId: string | null = null;
   let draftOrderName: string | null = null;
-  let orderId: string | null = null;
-  let orderName: string | null = null;
+  let invoiceUrl: string | null = null;
 
   try {
     // 2. Overdue invoice hold check
@@ -253,12 +253,14 @@ export async function executeSchedule(
 
     draftOrderId = draftResult.draftOrderId;
     draftOrderName = draftResult.draftOrderName;
+    invoiceUrl = draftResult.invoiceUrl;
     const draftOrderLabel = draftOrderName || draftOrderId;
 
-    // 4. Follow-up step based on executionMode
-    let successMessage = `Draft order ${draftOrderLabel} created.`;
+    // 5. Follow-up step based on effective executionMode (all executions flow through Shopify Draft Orders & Checkout)
+    const effectiveMode = normalizeExecutionMode(schedule.executionMode);
+    let successMessage = `Draft Order ${draftOrderLabel} created in Shopify Admin.`;
 
-    if (schedule.executionMode === ExecutionMode.SEND_INVOICE) {
+    if (effectiveMode === ExecutionMode.SEND_INVOICE) {
       const invoiceResult = await sendDraftOrderInvoice(admin, draftOrderId);
       if (invoiceResult.userErrors.length > 0) {
         const errorMessage = formatUserErrors(invoiceResult.userErrors);
@@ -277,54 +279,30 @@ export async function executeSchedule(
           message: errorMessage,
           draftOrderId,
           draftOrderName,
+          invoiceUrl,
         };
       }
       if (invoiceResult.draftOrderName) {
         draftOrderName = invoiceResult.draftOrderName;
       }
-      successMessage = `Draft order ${draftOrderName || draftOrderLabel} created and invoice sent.`;
-    } else if (schedule.executionMode === ExecutionMode.COMPLETE_NET_TERMS) {
-      const completeResult = await completeDraftOrderNetTerms(
-        admin,
-        draftOrderId,
-      );
-      if (completeResult.userErrors.length > 0) {
-        const errorMessage = formatUserErrors(completeResult.userErrors);
-        await prisma.executionLog.create({
-          data: {
-            scheduleId: schedule.id,
-            shop: schedule.shop,
-            status: ExecutionStatus.FAILED,
-            shopifyDraftOrderId: draftOrderId,
-            errorMessage,
-          },
-        });
-        return {
-          ok: false,
-          status: "FAILED",
-          message: errorMessage,
-          draftOrderId,
-          draftOrderName,
-        };
+      if (invoiceResult.invoiceUrl) {
+        invoiceUrl = invoiceResult.invoiceUrl;
       }
-      orderId = completeResult.orderId;
-      orderName = completeResult.orderName;
-      const orderLabel = orderName || orderId || draftOrderLabel;
-      successMessage = `Order ${orderLabel} completed with payment pending (Net Terms).`;
+      successMessage = `Draft Order ${draftOrderName || draftOrderLabel} created and Shopify Checkout invoice sent.`;
     }
 
-    // 5. Record SUCCESS execution log
+    // 6. Record SUCCESS execution log (orders are only created when the buyer completes Shopify Checkout)
     await prisma.executionLog.create({
       data: {
         scheduleId: schedule.id,
         shop: schedule.shop,
         status: ExecutionStatus.SUCCESS,
         shopifyDraftOrderId: draftOrderId,
-        shopifyOrderId: orderId,
+        shopifyOrderId: null,
       },
     });
 
-    // 6. Update schedule timestamps on non-test successful runs
+    // 7. Update schedule timestamps on non-test successful runs
     if (!isManualTest) {
       const nextRunAt = computeNextRunAt(
         now,
@@ -346,8 +324,7 @@ export async function executeSchedule(
       message: isManualTest ? `[Test Run] ${successMessage}` : successMessage,
       draftOrderId,
       draftOrderName,
-      orderId,
-      orderName,
+      invoiceUrl,
     };
   } catch (error) {
     const errorMessage =
@@ -361,7 +338,7 @@ export async function executeSchedule(
         shop: schedule.shop,
         status: ExecutionStatus.FAILED,
         shopifyDraftOrderId: draftOrderId,
-        shopifyOrderId: orderId,
+        shopifyOrderId: null,
         errorMessage,
       },
     });
@@ -372,8 +349,7 @@ export async function executeSchedule(
       message: errorMessage,
       draftOrderId,
       draftOrderName,
-      orderId,
-      orderName,
+      invoiceUrl,
     };
   }
 }

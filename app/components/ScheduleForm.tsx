@@ -4,10 +4,7 @@ import { useAppBridge } from "@shopify/app-bridge-react";
 import type { B2BCompany } from "../services/shopifyB2B.server";
 
 export type FrequencyValue = "WEEKLY" | "BIWEEKLY" | "MONTHLY" | "CUSTOM_DAYS";
-export type ExecutionModeValue =
-  | "DRAFT_ONLY"
-  | "SEND_INVOICE"
-  | "COMPLETE_NET_TERMS";
+export type ExecutionModeValue = "SEND_INVOICE" | "DRAFT_ONLY";
 export type ScheduleStatusValue = "ACTIVE" | "PAUSED" | "OVERDUE_HOLD";
 
 export interface ScheduleLineItemFormValue {
@@ -51,6 +48,7 @@ export interface ScheduleFormErrors {
   companyId?: string;
   companyLocationId?: string;
   companyContactId?: string;
+  executionMode?: string;
   lineItems?: string;
   intervalDays?: string;
   nextRunDate?: string;
@@ -924,25 +922,35 @@ export function ScheduleForm({
               <select
                 id="schedule-executionMode"
                 name="executionMode"
-                className="cadence-select"
+                className={`cadence-select${errors.executionMode ? " cadence-select-error" : ""}`}
                 value={executionMode}
-                onChange={(e) =>
-                  setExecutionMode(e.target.value as ExecutionModeValue)
-                }
+                aria-invalid={Boolean(errors.executionMode)}
+                onChange={(e) => {
+                  setExecutionMode(e.target.value as ExecutionModeValue);
+                  setClientErrors((prev) => ({
+                    ...prev,
+                    executionMode: undefined,
+                  }));
+                }}
               >
-                <option value="DRAFT_ONLY">
-                  Draft Only — Create B2B draft order
-                </option>
                 <option value="SEND_INVOICE">
-                  Send Invoice — Create draft &amp; email invoice
+                  Send Invoice — Create draft order &amp; email Shopify Checkout
+                  link
                 </option>
-                <option value="COMPLETE_NET_TERMS">
-                  Complete (Net Terms) — Finalize with payment pending
+                <option value="DRAFT_ONLY">
+                  Draft Only — Create B2B draft order for merchant review
                 </option>
               </select>
-              <span className="cadence-field-details">
-                Controls how Shopify handles each generated draft order.
-              </span>
+              {errors.executionMode ? (
+                <span className="cadence-field-error">
+                  {errors.executionMode}
+                </span>
+              ) : (
+                <span className="cadence-field-details">
+                  All schedules create Shopify B2B Draft Orders; orders are
+                  finalized when the buyer completes Shopify Checkout.
+                </span>
+              )}
             </div>
 
             <div className="cadence-field">

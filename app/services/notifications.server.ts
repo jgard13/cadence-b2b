@@ -1,6 +1,9 @@
 import { Resend } from "resend";
-import type { ExecutionMode } from "@prisma/client";
 import prisma from "../db.server";
+import {
+  ExecutionMode,
+  normalizeExecutionMode,
+} from "../lib/scheduleTypes";
 
 const DEFAULT_FROM_EMAIL = "CadenceB2B <onboarding@resend.dev>";
 const DEFAULT_APP_HANDLE = "cadenceb2b";
@@ -107,16 +110,11 @@ function buildCadenceDashboardUrl(shop: string): string {
 }
 
 function formatExecutionModeLabel(mode: ExecutionMode | string): string {
-  switch (mode) {
-    case "DRAFT_ONLY":
-      return "Draft Only";
-    case "SEND_INVOICE":
-      return "Draft Created & Invoice Sent";
-    case "COMPLETE_NET_TERMS":
-      return "Completed Order (Net Terms / Payment Pending)";
-    default:
-      return String(mode);
+  const normalized = normalizeExecutionMode(String(mode));
+  if (normalized === ExecutionMode.DRAFT_ONLY) {
+    return "Draft Only (Shopify Admin Review)";
   }
+  return "Send Invoice (Shopify Checkout)";
 }
 
 function formatUtcTimestamp(date: Date): string {
@@ -339,12 +337,10 @@ export async function sendOrderExecutedEmail(
   params: OrderExecutedEmailParams,
 ): Promise<NotificationResult> {
   const executedAt = params.executedAt ?? new Date();
-  const isCompletedOrder = Boolean(params.orderId);
-  const resourceLabel = isCompletedOrder ? "Order Created" : "Draft Order Created";
+  const normalizedMode = normalizeExecutionMode(String(params.executionMode));
+  const resourceLabel = "Draft Order Created";
   const orderDisplayName =
-    params.orderName ||
     params.draftOrderName ||
-    params.orderId ||
     params.draftOrderId ||
     "Created in Shopify";
 
@@ -354,9 +350,9 @@ export async function sendOrderExecutedEmail(
     params.orderId,
   );
   const scheduleUrl = buildCadenceScheduleUrl(params.shop, params.scheduleId);
-  const modeLabel = formatExecutionModeLabel(params.executionMode);
+  const modeLabel = formatExecutionModeLabel(normalizedMode);
 
-  const subject = `[CadenceB2B] Recurring order executed: ${params.scheduleName} (${orderDisplayName})`;
+  const subject = `[CadenceB2B] Recurring draft order created: ${params.scheduleName} (${orderDisplayName})`;
 
   const bodyHtml = renderDetailRows([
     { label: "Schedule", value: params.scheduleName },
@@ -367,17 +363,20 @@ export async function sendOrderExecutedEmail(
     { label: "Executed At", value: formatUtcTimestamp(executedAt) },
   ]);
 
+  const intro =
+    normalizedMode === ExecutionMode.SEND_INVOICE
+      ? `Your scheduled B2B standing order "${params.scheduleName}" created Draft Order ${orderDisplayName} for ${params.companyName} (${params.companyLocationName}) and emailed a Shopify Checkout invoice to the buyer.`
+      : `Your scheduled B2B standing order "${params.scheduleName}" created Draft Order ${orderDisplayName} in Shopify Admin for ${params.companyName} (${params.companyLocationName}) for merchant review.`;
+
   const html = renderEmailLayout({
-    badgeText: "Order Executed",
+    badgeText: "Draft Order Created",
     badgeBg: "#dcfce7",
     badgeColor: "#166534",
-    title: `Recurring order created: ${orderDisplayName}`,
-    intro: `Your scheduled B2B standing order "${params.scheduleName}" ran successfully for ${params.companyName} (${params.companyLocationName}).`,
+    title: `Recurring draft order created: ${orderDisplayName}`,
+    intro,
     bodyHtml,
     primaryCta: {
-      label: isCompletedOrder
-        ? "View Order in Shopify Admin"
-        : "View Draft Order in Shopify Admin",
+      label: "View Draft Order in Shopify Admin",
       url: adminOrderUrl,
       bgColor: "#047857",
     },

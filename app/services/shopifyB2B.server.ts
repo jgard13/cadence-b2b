@@ -65,8 +65,7 @@ export interface CreateB2BDraftOrderParams {
 export interface DraftOrderMutationResult {
   draftOrderId: string | null;
   draftOrderName: string | null;
-  orderId: string | null;
-  orderName: string | null;
+  invoiceUrl: string | null;
   userErrors: GraphQLUserError[];
 }
 
@@ -502,6 +501,7 @@ const DRAFT_ORDER_CREATE_MUTATION = `#graphql
       draftOrder {
         id
         name
+        invoiceUrl
       }
       userErrors {
         field
@@ -516,6 +516,7 @@ interface DraftOrderCreateData {
     draftOrder: {
       id: string;
       name: string;
+      invoiceUrl: string | null;
     } | null;
     userErrors: GraphQLUserError[];
   };
@@ -530,8 +531,7 @@ export async function createB2BDraftOrder(
     return {
       draftOrderId: null,
       draftOrderName: null,
-      orderId: null,
-      orderName: null,
+      invoiceUrl: null,
       userErrors: [
         {
           field: ["purchasingEntity", "purchasingCompany", "companyContactId"],
@@ -575,8 +575,7 @@ export async function createB2BDraftOrder(
   return {
     draftOrderId: payload.draftOrder?.id ?? null,
     draftOrderName: payload.draftOrder?.name ?? null,
-    orderId: null,
-    orderName: null,
+    invoiceUrl: payload.draftOrder?.invoiceUrl ?? null,
     userErrors: payload.userErrors ?? [],
   };
 }
@@ -587,6 +586,7 @@ const DRAFT_ORDER_INVOICE_SEND_MUTATION = `#graphql
       draftOrder {
         id
         name
+        invoiceUrl
       }
       userErrors {
         field
@@ -601,6 +601,7 @@ interface DraftOrderInvoiceSendData {
     draftOrder: {
       id: string;
       name: string;
+      invoiceUrl: string | null;
     } | null;
     userErrors: GraphQLUserError[];
   };
@@ -619,63 +620,7 @@ export async function sendDraftOrderInvoice(
   return {
     draftOrderId: payload.draftOrder?.id ?? draftOrderId,
     draftOrderName: payload.draftOrder?.name ?? null,
-    orderId: null,
-    orderName: null,
-    userErrors: payload.userErrors ?? [],
-  };
-}
-
-const DRAFT_ORDER_COMPLETE_MUTATION = `#graphql
-  mutation CadenceDraftOrderComplete($id: ID!, $paymentPending: Boolean) {
-    draftOrderComplete(id: $id, paymentPending: $paymentPending) {
-      draftOrder {
-        id
-        name
-        order {
-          id
-          name
-        }
-      }
-      userErrors {
-        field
-        message
-      }
-    }
-  }
-`;
-
-interface DraftOrderCompleteData {
-  draftOrderComplete: {
-    draftOrder: {
-      id: string;
-      name: string;
-      order: {
-        id: string;
-        name: string;
-      } | null;
-    } | null;
-    userErrors: GraphQLUserError[];
-  };
-}
-
-export async function completeDraftOrderNetTerms(
-  admin: AdminClient,
-  draftOrderId: string,
-): Promise<DraftOrderMutationResult> {
-  const response = await admin.graphql(DRAFT_ORDER_COMPLETE_MUTATION, {
-    variables: {
-      id: draftOrderId,
-      paymentPending: true,
-    },
-  });
-  const data = await parseGraphQLResponse<DraftOrderCompleteData>(response);
-  const payload = data.draftOrderComplete;
-
-  return {
-    draftOrderId: payload.draftOrder?.id ?? draftOrderId,
-    draftOrderName: payload.draftOrder?.name ?? null,
-    orderId: payload.draftOrder?.order?.id ?? null,
-    orderName: payload.draftOrder?.order?.name ?? null,
+    invoiceUrl: payload.draftOrder?.invoiceUrl ?? null,
     userErrors: payload.userErrors ?? [],
   };
 }

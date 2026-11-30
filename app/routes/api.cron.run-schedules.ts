@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { ScheduleStatus } from "@prisma/client";
 import prisma from "../db.server";
+import { normalizeExecutionMode } from "../lib/scheduleTypes";
 import { unauthenticated } from "../shopify.server";
 import { executeSchedule } from "../services/scheduleRunner.server";
 import {
@@ -176,11 +177,9 @@ async function handleRunDueSchedules(request: Request): Promise<Response> {
             scheduleName: schedule.name,
             companyName: schedule.companyName,
             companyLocationName: schedule.companyLocationName,
-            executionMode: schedule.executionMode,
+            executionMode: normalizeExecutionMode(schedule.executionMode),
             draftOrderId: result.draftOrderId,
             draftOrderName: result.draftOrderName,
-            orderId: result.orderId,
-            orderName: result.orderName,
           });
         } else if (result.status === "SKIPPED_OVERDUE") {
           overdueHolds += 1;

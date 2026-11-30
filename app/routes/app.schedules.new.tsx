@@ -15,6 +15,7 @@ import {
   ExecutionMode,
   Frequency,
   ScheduleStatus,
+  parseExecutionModeInput,
 } from "../lib/scheduleTypes";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
@@ -47,7 +48,6 @@ function parseDateInputToUtc(dateStr: string): Date | null {
 }
 
 const VALID_FREQUENCIES = new Set<string>(Object.values(Frequency));
-const VALID_MODES = new Set<string>(Object.values(ExecutionMode));
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
@@ -117,7 +117,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const rawFrequency = String(formData.get("frequency") || Frequency.MONTHLY);
   const rawIntervalDays = String(formData.get("intervalDays") || "").trim();
   const rawExecutionMode = String(
-    formData.get("executionMode") || ExecutionMode.DRAFT_ONLY,
+    formData.get("executionMode") || ExecutionMode.SEND_INVOICE,
   );
   const nextRunDateStr = String(formData.get("nextRunDate") || "").trim();
   const pauseOnOverdue = formData.get("pauseOnOverdue") === "true";
@@ -149,9 +149,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const frequency = VALID_FREQUENCIES.has(rawFrequency)
     ? (rawFrequency as Frequency)
     : Frequency.MONTHLY;
-  const executionMode = VALID_MODES.has(rawExecutionMode)
-    ? (rawExecutionMode as ExecutionMode)
-    : ExecutionMode.DRAFT_ONLY;
+  const parsedExecutionMode = parseExecutionModeInput(rawExecutionMode);
+  if (!parsedExecutionMode) {
+    errors.executionMode =
+      "Select a valid execution mode (Send Invoice or Draft Only).";
+  }
+  const executionMode = parsedExecutionMode ?? ExecutionMode.SEND_INVOICE;
 
   let intervalDays: number | null = null;
   if (frequency === Frequency.CUSTOM_DAYS) {
@@ -311,7 +314,7 @@ export default function NewSchedulePage() {
           companyContactId: "",
           frequency: "MONTHLY",
           intervalDays: "30",
-          executionMode: "DRAFT_ONLY",
+          executionMode: "SEND_INVOICE",
           nextRunDate: defaultNextRunDate,
           pauseOnOverdue: true,
           poNumberPrefix: "",

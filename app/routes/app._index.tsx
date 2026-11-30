@@ -11,6 +11,7 @@ import {
   ExecutionStatus,
   Frequency,
   ScheduleStatus,
+  normalizeExecutionMode,
 } from "../lib/scheduleTypes";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
@@ -95,7 +96,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       intervalDays: s.intervalDays,
       nextRunAt: s.nextRunAt.toISOString(),
       nextRunAtFormatted: formatDateUtc(s.nextRunAt),
-      executionMode: s.executionMode,
+      executionMode: normalizeExecutionMode(s.executionMode),
       status: s.status,
       lineItemCount: s._count.lineItems,
     })),
@@ -269,16 +270,14 @@ function formatFrequency(
   }
 }
 
-function formatExecutionMode(mode: ExecutionMode): string {
-  switch (mode) {
+function formatExecutionMode(mode: ExecutionMode | string): string {
+  const normalized = normalizeExecutionMode(mode);
+  switch (normalized) {
     case ExecutionMode.DRAFT_ONLY:
       return "Draft Only";
     case ExecutionMode.SEND_INVOICE:
-      return "Send Invoice";
-    case ExecutionMode.COMPLETE_NET_TERMS:
-      return "Complete (Net Terms)";
     default:
-      return mode;
+      return "Send Invoice";
   }
 }
 
@@ -486,8 +485,8 @@ export default function DashboardPage() {
             <s-empty-state heading="No recurring B2B schedules yet">
               <s-text slot="subheading">
                 Create your first standing order schedule for a B2B Company
-                Location to automate draft orders, invoices, or Net Terms orders
-                with automatic Overdue Invoice Hold protection.
+                Location to automate B2B draft orders and Shopify Checkout
+                invoices with automatic Overdue Invoice Hold protection.
               </s-text>
               <s-button
                 slot="primary-action"
